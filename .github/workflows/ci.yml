@@ -26,8 +26,14 @@ jobs:
         # ("Unable to generate bindings for PHP"). A build that reads the
         # system clang should name its image anyway rather than follow a
         # moving label.
-        # macOS runs in build-test-macos below, as a single job.
-        os: [ubuntu-24.04]
+        # macos-26 (Apple Silicon), not macos-15: from December 2026 jobs on
+        # the macos-15 label sat in `queued` and were never given a runner,
+        # which blocked every pull request behind the required `ci` check.
+        os: [ubuntu-24.04, macos-26]
+        exclude:
+          - { os: macos-26, php: "8.2" }
+          - { os: macos-26, php: "8.3" }
+          - { os: macos-26, php: "8.4" }
     steps:
       - uses: actions/checkout@v7
 
@@ -62,60 +68,6 @@ jobs:
         run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
 
       - name: composer test (builds with test hooks, runs PHPUnit against it)
-        run: composer test
-
-  # The lowest and highest supported PHP versions on macOS, one after the
-  # other in a single job. This account gets about one macOS runner at a
-  # time: when two macOS jobs were queued together, the second never got a
-  # runner and GitHub cancelled it after 15 minutes, failing `ci`.
-  # macos-26 (Apple Silicon), not macos-15: from December 2026 jobs on the
-  # macos-15 label sat in `queued` and were never given a runner.
-  build-test-macos:
-    name: PHP 8.1 and 8.5 / macos-26
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Rust 1.98.1
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.98.1
-
-      - name: Install PHP 8.1
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.1"
-          extensions: sodium
-          tools: composer:v2
-
-      - name: PHP 8.1 - build extension
-        run: cargo build --release
-
-      - name: PHP 8.1 - composer install
-        run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
-
-      - name: PHP 8.1 - composer test
-        run: composer test
-
-      # The extension is built against one PHP version's headers, so start
-      # the second version from a clean build.
-      - name: Clean the PHP 8.1 build
-        run: cargo clean
-
-      - name: Install PHP 8.5
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.5"
-          extensions: sodium
-          tools: composer:v2
-
-      - name: PHP 8.5 - build extension
-        run: cargo build --release
-
-      - name: PHP 8.5 - composer install
-        run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
-
-      - name: PHP 8.5 - composer test
         run: composer test
 
   # Formatting and static analysis, once rather than on every matrix leg.
@@ -270,7 +222,7 @@ jobs:
   # treats as "not yet", not as "no".
   ci:
     name: ci
-    needs: [build-test, build-test-macos, malware-scan]
+    needs: [build-test, malware-scan]
     if: always()
     # Pinned like every other runner in this repo: a label that tracks
     # "latest" changes what a green build means without a commit, which
@@ -279,11 +231,9 @@ jobs:
     steps:
       - name: Fail unless every required job succeeded
         run: |
-          echo "build-test:       ${{ needs.build-test.result }}"
-          echo "build-test-macos: ${{ needs.build-test-macos.result }}"
-          echo "malware-scan:     ${{ needs.malware-scan.result }}"
+          echo "build-test:   ${{ needs.build-test.result }}"
+          echo "malware-scan: ${{ needs.malware-scan.result }}"
           if [ "${{ needs.build-test.result }}" != "success" ] \
-            || [ "${{ needs.build-test-macos.result }}" != "success" ] \
             || [ "${{ needs.malware-scan.result }}" != "success" ]; then
             echo "::error::a required job did not succeed"
             exit 1
