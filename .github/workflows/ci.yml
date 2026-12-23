@@ -14,10 +14,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Every supported PHP version on Linux, plus the ends of the range on
-      # macOS. The README has always claimed macOS, and the extension links
-      # differently there (see .cargo/config.toml), so it needs to be built
-      # and tested somewhere rather than assumed.
+      # Every supported PHP version on Linux. macOS is tested in
+      # build-test-macos: the README has always claimed macOS, and the
+      # extension links differently there (see .cargo/config.toml), so it
+      # needs to be built and tested somewhere rather than assumed.
       matrix:
         php: ["8.1", "8.2", "8.3", "8.4", "8.5"]
         # ubuntu-24.04, not ubuntu-latest: the latest label migrated to
@@ -26,14 +26,61 @@ jobs:
         # ("Unable to generate bindings for PHP"). A build that reads the
         # system clang should name its image anyway rather than follow a
         # moving label.
-        # macos-26 (Apple Silicon), not macos-15: from December 2026 jobs on
-        # the macos-15 label sat in `queued` and were never given a runner,
-        # which blocked every pull request behind the required `ci` check.
-        os: [ubuntu-24.04, macos-26]
-        exclude:
-          - { os: macos-26, php: "8.2" }
-          - { os: macos-26, php: "8.3" }
-          - { os: macos-26, php: "8.4" }
+        # macOS runs in build-test-macos below, which does not block `ci`.
+        os: [ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PHP ${{ matrix.php }} (with php-config / dev headers)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: sodium
+          tools: composer:v2
+
+      # No libclang install step here on purpose. The runner images already
+      # ship a working libclang, and `apt-get install libclang-dev` pulls an
+      # llvm whose x86 SSE intrinsics headers (xmmintrin.h, emmintrin.h)
+      # bindgen cannot parse against the PHP headers, failing every Linux job
+      # with "Unable to generate bindings for PHP".
+
+      - name: Install Rust 1.98.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: php-${{ matrix.php }}-${{ matrix.os }}
+
+      - name: build extension
+        run: cargo build --release
+
+      - name: composer install
+        # ext-sorocharge is the extension this repo builds; it can't be
+        # installed before the build, so skip only that platform check.
+        run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
+
+      - name: composer test (builds with test hooks, runs PHPUnit against it)
+        run: composer test
+
+  # The lowest and highest supported PHP versions on macOS. These run on
+  # every pull request but are left out of `ci`, so they don't block a
+  # merge: since December 2026 GitHub has often not given this repo a
+  # macOS runner, and cancels the job after 15 minutes in the queue, which
+  # turned `ci` red without any test failing. A red result here is still
+  # worth reading before you merge. Releases build the macOS binaries in
+  # release.yml either way.
+  # macos-26 (Apple Silicon), not macos-15: jobs on macos-15 were never
+  # given a runner at all.
+  build-test-macos:
+    name: PHP ${{ matrix.php }} / macos-26
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.1", "8.5"]
+        os: [macos-26]
     steps:
       - uses: actions/checkout@v7
 
@@ -208,8 +255,9 @@ jobs:
           exit 1
 
   # A single stable status check for branch protection to require: every
-  # supported PHP version builds the extension and passes PHPUnit on Linux
-  # and macOS. One of the five required checks (see .github/merge-gate.json).
+  # supported PHP version builds the extension and passes PHPUnit on Linux,
+  # and the malware scan passes. macOS (build-test-macos) is not part of
+  # it; see that job. One of the five required checks (see .github/merge-gate.json).
   #
   # build-test is a matrix, so its own check names are the expanded ones
   # ("PHP 8.1 / ubuntu-latest", ...). Requiring those directly means editing

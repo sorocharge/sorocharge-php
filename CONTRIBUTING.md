@@ -76,11 +76,13 @@ Every pull request must pass, on PHP 8.1, 8.2, 8.3, 8.4 and 8.5:
 
 The build and the test suite run on Linux for every PHP version, and on
 macOS for 8.1 and 8.5; formatting, lints and static analysis run once.
+The macOS jobs don't block a merge, because GitHub often has no macOS
+runner free, but check them before merging when they did run.
 Run the first five locally before pushing; they are much faster than a CI
 round trip.
 
 Branch protection requires five checks on every pull request: `malware-scan`,
-`ci` (the build and test suite on every version), `lint`, `core-parity` (see
+`ci` (the build and test suite on every version on Linux), `lint`, `core-parity` (see
 "Moving the core pin") and `auto-merge`, which waits for a maintainer's
 approval of the latest commit and then merges. [docs/merge-gate.md](docs/merge-gate.md)
 says how approval works.

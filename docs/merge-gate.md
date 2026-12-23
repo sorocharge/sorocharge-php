@@ -6,7 +6,7 @@ required checks. A contributor's own extra checks are not part of this.
 | Check | What it proves |
 |---|---|
 | `malware-scan` | No known supply-chain indicators, no new process spawning or encoded payloads, no ClamAV hit, and no change to the scanner or its allowlist without a maintainer. |
-| `ci` | The extension builds, and PHPUnit passes, on PHP 8.1 to 8.5 on Linux and on PHP 8.1 and 8.5 on macOS. |
+| `ci` | The extension builds, and PHPUnit passes, on PHP 8.1 to 8.5 on Linux. PHP 8.1 and 8.5 are also tested on macOS on every pull request, but that does not block a merge, because GitHub often has no macOS runner free. |
 | `lint` | `cargo fmt`, `cargo clippy -D warnings`, `composer validate` and PHPStan at level max are clean. |
 | `core-parity` | Every sorocharge-core error has its own PHP exception, and the test fixtures are core's golden vectors byte for byte. |
 | `auto-merge` | A maintainer approved the pull request's latest commit, and the four checks above are green on it. |
