@@ -55,7 +55,7 @@ before you submit, and especially before you sponsor the fees.
 
 Two scripts keep the binding honest about which core it wraps. Both read the
 exact core source that `Cargo.lock` pins, and CI runs both on every pull
-request:
+request (`composer core:check` runs both locally):
 
 - `scripts/check_error_mapping.py` fails if core has an error variant without
   its own PHP exception class, mapping, test hook and test.

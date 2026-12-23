@@ -41,11 +41,18 @@
             "Composer\\Config::disableProcessTimeout",
             "scripts/test.sh"
         ],
-        "stan": "phpstan analyse --no-progress"
+        "stan": "phpstan analyse --no-progress",
+        "core:check": [
+            "cargo metadata --format-version 1 --locked | python3 scripts/check_error_mapping.py",
+            "cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py --check"
+        ],
+        "core:sync": "cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py"
     },
     "scripts-descriptions": {
         "build": "Build the release extension into target/release/",
         "test": "Build the extension with test hooks and run the PHPUnit suite against it",
-        "stan": "Analyse the shipped PHP package surface with PHPStan at level max"
+        "stan": "Analyse the shipped PHP package surface with PHPStan at level max",
+        "core:check": "Fail if the binding or its fixtures are out of step with the pinned sorocharge-core",
+        "core:sync": "Copy the pinned sorocharge-core's golden vectors into tests/fixtures/"
     }
 }

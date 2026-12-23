@@ -143,11 +143,11 @@ TEMPORARY in `Cargo.toml`, and never in a release. When the pin moves:
 
 1. Change the tag (or commit) and nothing else in that dependency. Keep
    `stellar-xdr` equal to core's own pin, or the XDR types will not match.
-2. Run `python3 scripts/sync_core_fixtures.py`. It copies the golden vectors
+2. Run `composer core:sync`. It copies the golden vectors
    from the exact commit `Cargo.lock` resolved, and rewrites
    `tests/fixtures/CORE_FIXTURES.sha256`. Never hand-edit a fixture; CI
    (`--check`) fails if one differs from core.
-3. Run `python3 scripts/check_error_mapping.py`. For each variant it lists,
+3. Run `composer core:check`. For each variant `scripts/check_error_mapping.py` lists,
    add the arm in `src/errors.rs`, the class in `php/src/`, the case in
    `src/test_hooks.rs`, and the row in `ExceptionHierarchyTest`. Core's
    `SorochargeError` is `#[non_exhaustive]`, so this script, not the

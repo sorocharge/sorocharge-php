@@ -69,10 +69,10 @@ jobs:
       # Both read the exact sorocharge-core source Cargo.lock pins, so the
       # binding can never quietly fall behind the engine it wraps.
       - name: every core error variant has its own PHP exception
-        run: python3 scripts/check_error_mapping.py
+        run: cargo metadata --format-version 1 --locked | python3 scripts/check_error_mapping.py
 
       - name: test fixtures match the pinned core's golden vectors
-        run: python3 scripts/sync_core_fixtures.py --check
+        run: cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py --check
 
       - name: composer install
         # ext-sorocharge is the extension this repo builds; it can't be
