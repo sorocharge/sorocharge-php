@@ -1,0 +1,6 @@
+{
+  "maintainers": ["ciscokwiz"],
+  "required_checks": ["malware-scan", "ci", "lint", "core-parity"],
+  "status_context": "auto-merge",
+  "merge_method": "merge"
+}
