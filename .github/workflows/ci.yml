@@ -54,11 +54,46 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.98.1
-          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           key: php-${{ matrix.php }}-${{ matrix.os }}
+
+      - name: build extension
+        run: cargo build --release
+
+      - name: composer install
+        # ext-sorocharge is the extension this repo builds; it can't be
+        # installed before the build, so skip only that platform check.
+        run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
+
+      - name: composer test (builds with test hooks, runs PHPUnit against it)
+        run: composer test
+
+  # Formatting and static analysis, once rather than on every matrix leg.
+  # One of the five required checks (see .github/merge-gate.json).
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PHP 8.4 (with php-config / dev headers)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: sodium
+          tools: composer:v2
+
+      - name: Install Rust 1.98.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: lint
 
       - name: fmt check
         run: cargo fmt --all -- --check
@@ -66,27 +101,35 @@ jobs:
       - name: clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: build extension
-        run: cargo build --release
-
-      # Both read the exact sorocharge-core source Cargo.lock pins, so the
-      # binding can never quietly fall behind the engine it wraps.
-      - name: every core error variant has its own PHP exception
-        run: cargo metadata --format-version 1 --locked | python3 scripts/check_error_mapping.py
-
-      - name: test fixtures match the pinned core's golden vectors
-        run: cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py --check
+      - name: composer validate
+        run: composer validate --strict --no-check-publish
 
       - name: composer install
-        # ext-sorocharge is the extension this repo builds; it can't be
-        # installed before the build, so skip only that platform check.
         run: composer install --no-interaction --no-progress --ignore-platform-req=ext-sorocharge
 
       - name: phpstan (level max, on the shipped package surface)
         run: composer stan
 
-      - name: composer test (builds with test hooks, runs PHPUnit against it)
-        run: composer test
+  # The binding against the exact sorocharge-core source Cargo.lock pins:
+  # every core error variant has its own PHP exception, and the test
+  # fixtures are core's golden vectors byte for byte. One of the five
+  # required checks (see .github/merge-gate.json).
+  core-parity:
+    name: core-parity
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust 1.98.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+
+      - name: every core error variant has its own PHP exception
+        run: cargo metadata --format-version 1 --locked | python3 scripts/check_error_mapping.py
+
+      - name: test fixtures match the pinned core's golden vectors
+        run: cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py --check
 
   malware-scan:
     # Runs on every PR and push, same as build-test — fast, and has no
@@ -150,7 +193,9 @@ jobs:
           echo "::error::IOC/heuristic malware scan failed — see the scan step above for details."
           exit 1
 
-  # A single stable status check for branch protection to require.
+  # A single stable status check for branch protection to require: every
+  # supported PHP version builds the extension and passes PHPUnit on Linux
+  # and macOS. One of the five required checks (see .github/merge-gate.json).
   #
   # build-test is a matrix, so its own check names are the expanded ones
   # ("PHP 8.1 / ubuntu-latest", ...). Requiring those directly means editing
