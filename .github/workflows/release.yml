@@ -54,7 +54,9 @@ jobs:
           # image retires; when that happens this entry has to go, and an
           # Intel binary would have to be cross-compiled on arm64.
           - { runner: macos-15-intel, label: macos-x86_64, ext: dylib }
-          - { runner: macos-15, label: macos-aarch64, ext: dylib }
+          # macos-26 (Apple Silicon): jobs on macos-15 stopped being given a
+          # runner in December 2026; see ci.yml.
+          - { runner: macos-26, label: macos-aarch64, ext: dylib }
     steps:
       - uses: actions/checkout@v7
 

@@ -26,11 +26,14 @@ jobs:
         # ("Unable to generate bindings for PHP"). A build that reads the
         # system clang should name its image anyway rather than follow a
         # moving label.
-        os: [ubuntu-24.04, macos-15]
+        # macos-26 (Apple Silicon), not macos-15: from December 2026 jobs on
+        # the macos-15 label sat in `queued` and were never given a runner,
+        # which blocked every pull request behind the required `ci` check.
+        os: [ubuntu-24.04, macos-26]
         exclude:
-          - { os: macos-15, php: "8.2" }
-          - { os: macos-15, php: "8.3" }
-          - { os: macos-15, php: "8.4" }
+          - { os: macos-26, php: "8.2" }
+          - { os: macos-26, php: "8.3" }
+          - { os: macos-26, php: "8.4" }
     steps:
       - uses: actions/checkout@v7
 
