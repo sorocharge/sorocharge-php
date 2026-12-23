@@ -110,6 +110,9 @@ jobs:
                 "Sorocharge\\Native\\sign_entry",
                 "Sorocharge\\Native\\verify_entry",
                 "Sorocharge\\Native\\verify_transfer_effects",
+                "Sorocharge\\Native\\verify_delegated_threshold",
+                "Sorocharge\\Native\\caip2_for_passphrase",
+                "Sorocharge\\Native\\network_id_hash",
             ], fn (string $f): bool => !function_exists($f)));
             if ($missing !== []) {
               fwrite(STDERR, "missing: " . implode(", ", $missing) . "\n");

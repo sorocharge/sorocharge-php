@@ -62,6 +62,9 @@ namespace Sorocharge {
          * @throws XdrEncodingFailedException
          */
         public function toXdr(): string {}
+
+        /** The ledger the signature will expire at: the `validUntilLedger` it was built with. */
+        public function signatureExpirationLedger(): int {}
     }
 
     /** A signed charge entry, from `Sorocharge::signEntry` or `fromXdr`. */
@@ -84,6 +87,71 @@ namespace Sorocharge {
          * @throws XdrEncodingFailedException
          */
         public function toXdr(): string {}
+
+        /**
+         * The ledger the signature expires at, read off the credential.
+         * Proves nothing; only verifyEntry checks it.
+         *
+         * @throws UnsupportedCredentialTypeException for a source-account credential.
+         */
+        public function signatureExpirationLedger(): int {}
+    }
+
+    /**
+     * What a passing `Sorocharge::verifyEntry` checked, read from the entry.
+     * Only verifyEntry creates one.
+     */
+    final class VerifiedCharge
+    {
+        /** The authorizing address; it matched the expected payer. */
+        public readonly string $payer;
+        /** The anti-replay nonce bound into the signature. Record it. */
+        public readonly int $nonce;
+        /** The ledger the signature expires at. */
+        public readonly int $signatureExpirationLedger;
+        /** @var 'legacy'|'v2'|'delegated' */
+        public readonly string $credentialKind;
+        /** @var list<string> Delegate addresses; empty unless `'delegated'`. */
+        public readonly array $delegates;
+
+        /** Always throws: only verifyEntry creates one. */
+        public function __construct() {}
+    }
+
+    /**
+     * Payer-side spending limits from sorocharge-core, checked before signing.
+     * Immutable: each allow* call returns a new policy.
+     */
+    final class SpendingPolicy
+    {
+        /** Always throws: use denyAll() or permissive(). */
+        public function __construct() {}
+
+        /** Allows nothing until assets are added; recipients unrestricted until listed. */
+        public static function denyAll(): SpendingPolicy {}
+
+        /** Allows any asset, amount and recipient. */
+        public static function permissive(): SpendingPolicy {}
+
+        /**
+         * A copy that also allows `$assetContract`, up to `$maxPerPayment`
+         * base units (a positive decimal string) per payment.
+         *
+         * @throws InvalidAddressException
+         * @throws \InvalidArgumentException
+         */
+        public function allowAsset(string $assetContract, string $maxPerPayment): SpendingPolicy {}
+
+        /**
+         * A copy that also allows paying `$recipient`; once any recipient is
+         * listed, only listed ones pass.
+         *
+         * @throws InvalidAddressException
+         */
+        public function allowRecipient(string $recipient): SpendingPolicy {}
+
+        /** @throws PolicyViolationException if `$params` breaks a rule. */
+        public function check(ChargeParams $params): void {}
     }
 }
 
@@ -112,7 +180,21 @@ namespace Sorocharge\Native {
         \Sorocharge\ChargeParams $expected,
         int $current_ledger,
         string $network_passphrase,
+    ): \Sorocharge\VerifiedCharge {}
+
+    /** @param array<string, int> $signer_weights delegate address => weight */
+    function verify_delegated_threshold(
+        \Sorocharge\SignedEntry $entry,
+        \Sorocharge\ChargeParams $expected,
+        int $current_ledger,
+        string $network_passphrase,
+        array $signer_weights,
+        int $threshold,
     ): void {}
+
+    function caip2_for_passphrase(string $network_passphrase): string {}
+
+    function network_id_hash(string $network_passphrase): string {}
 
     /** @param list<string> $events base64 DiagnosticEvent XDR */
     function verify_transfer_effects(

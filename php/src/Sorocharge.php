@@ -68,7 +68,9 @@ final class Sorocharge
      * @throws NoMatchingCredentialNodeException if `$publicAddress` is neither
      *     the entry's payer nor one of its delegates.
      * @throws SigningFailedException if `$signPreimage` returns anything but a
-     *     64-byte string, or `$publicAddress` is not an account (`G...`).
+     *     64-byte string.
+     * @throws UnsupportedSignerAddressException if `$publicAddress` is not an
+     *     Ed25519 account (`G...`), e.g. a contract or muxed address.
      * @throws InvalidAddressException if `$publicAddress` is not a valid strkey.
      * @throws \InvalidArgumentException for an empty network passphrase.
      */
@@ -83,9 +85,11 @@ final class Sorocharge
 
     /**
      * Checks that `$entry` authorizes exactly the charge in `$expected`, and
-     * returns normally only if it does. Throws for the first failing check,
-     * in sorocharge-core's order:
+     * returns what it checked only if it does. Throws for the first failing
+     * check, in sorocharge-core's order:
      *
+     * 0. AmountNonPositiveException: `$expected->amount` is zero, which is
+     *    never a valid charge. Checked before the entry is read.
      * 1. ExpiredEntryException: the entry's expiry ledger is at or before
      *    `$currentLedger`.
      * 2. ExpirationExceedsAllowanceException: the entry stays valid past
@@ -101,6 +105,12 @@ final class Sorocharge
      *
      * For a delegated entry this proves at least one delegate signature is
      * genuine; the account contract's own signing policy is checked on-chain.
+     * To check a weighted threshold of delegates off-chain as well, follow
+     * this with verifyDelegatedThreshold.
+     *
+     * The returned VerifiedCharge carries the nonce and expiry that were
+     * checked. Record the (payer, nonce) pair: verification alone does not
+     * stop the same entry being presented twice.
      *
      * @throws SorochargeException (one of the subclasses above), or
      *     UnsupportedCredentialTypeException for a source-account credential.
@@ -112,8 +122,72 @@ final class Sorocharge
         ChargeParams $expected,
         int $currentLedger,
         string $networkPassphrase,
+    ): VerifiedCharge {
+        return Native\verify_entry($entry, $expected, $currentLedger, $networkPassphrase);
+    }
+
+    /**
+     * Checks that the delegate signatures on `$entry` that verify carry at
+     * least `$threshold` total weight, the way a multisig account contract's
+     * policy would, before you spend fees submitting it.
+     *
+     * This is an addition to verifyEntry, never a replacement: it checks the
+     * expiry and the signatures, but not the asset, amount, payer or
+     * recipient. Call verifyEntry first. Each delegate's weight counts once,
+     * even if a crafted entry lists it twice, and a signature from an address
+     * not in `$signerWeights` counts for nothing.
+     *
+     * @param array<string, int> $signerWeights Each delegate's `G...` address
+     *     mapped to its weight (0 to 4294967295; the weights together must
+     *     not exceed 4294967295).
+     * @param int $threshold The weight required, 1 or more.
+     *
+     * @throws ExpiredEntryException
+     * @throws ExpirationExceedsAllowanceException
+     * @throws InvalidSignatureException if the valid signatures weigh less
+     *     than `$threshold`.
+     * @throws InvalidAddressException for a key that is not a valid strkey.
+     * @throws \InvalidArgumentException for an empty or malformed weight
+     *     table, a threshold below 1, or an out-of-range ledger.
+     */
+    public static function verifyDelegatedThreshold(
+        SignedEntry $entry,
+        ChargeParams $expected,
+        int $currentLedger,
+        string $networkPassphrase,
+        array $signerWeights,
+        int $threshold,
     ): void {
-        Native\verify_entry($entry, $expected, $currentLedger, $networkPassphrase);
+        Native\verify_delegated_threshold(
+            $entry,
+            $expected,
+            $currentLedger,
+            $networkPassphrase,
+            $signerWeights,
+            $threshold,
+        );
+    }
+
+    /**
+     * The CAIP-2 id x402 and MPP use for the network with this passphrase:
+     * `stellar:testnet` or `stellar:pubnet`. Use it to match a 402
+     * challenge's `network` field against the network you sign for.
+     *
+     * @throws UnsupportedNetworkException for any other passphrase, including
+     *     a CAIP-2 id passed where a passphrase belongs.
+     */
+    public static function caip2ForPassphrase(string $networkPassphrase): string
+    {
+        return Native\caip2_for_passphrase($networkPassphrase);
+    }
+
+    /**
+     * Stellar's `network_id` for this passphrase: its raw 32-byte SHA-256, as
+     * a binary string. This is the value every signature is bound to.
+     */
+    public static function networkIdHash(string $networkPassphrase): string
+    {
+        return Native\network_id_hash($networkPassphrase);
     }
 
     /**

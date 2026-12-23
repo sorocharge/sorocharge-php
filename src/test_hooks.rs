@@ -57,6 +57,16 @@ pub fn throw_core_error(variant: &str) -> BindResult<()> {
             "XdrEncodingFailed" => SorochargeError::XdrEncodingFailed {
                 reason: "test".to_string(),
             },
+            "UnsupportedSignerAddress" => SorochargeError::UnsupportedSignerAddress {
+                address: "CAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGGJH".to_string(),
+            },
+            "NonceGenerationFailed" => SorochargeError::NonceGenerationFailed {
+                reason: "test".to_string(),
+            },
+            "AmountNonPositive" => SorochargeError::AmountNonPositive,
+            "UnsupportedNetwork" => SorochargeError::UnsupportedNetwork {
+                network: "test".to_string(),
+            },
             other => return Err(invalid_argument(format!("unknown variant: {other}"))),
         };
         Err(to_php(err))

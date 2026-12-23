@@ -6,6 +6,7 @@ namespace Sorocharge\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Sorocharge\AmountMismatchException;
+use Sorocharge\AmountNonPositiveException;
 use Sorocharge\AssetMismatchException;
 use Sorocharge\ChargeParams;
 use Sorocharge\ExpirationExceedsAllowanceException;
@@ -16,6 +17,7 @@ use Sorocharge\RecipientMismatchException;
 use Sorocharge\SignedEntry;
 use Sorocharge\Sorocharge;
 use Sorocharge\UnexpectedInvocationShapeException;
+use Sorocharge\VerifiedCharge;
 use Sorocharge\XdrEncodingFailedException;
 
 /**
@@ -202,5 +204,60 @@ final class VerifyEntryTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->verify($this->entry(), $this->expected(), 1000, '');
+    }
+
+    /** A PHP-signed entry reports what was checked, so a facilitator can record it. */
+    public function testReturnsWhatItCheckedForAPhpSignedEntry(): void
+    {
+        $fixture = Fixtures::load('delegated_transfer');
+        $params = Fixtures::params($fixture);
+        $unsigned = Sorocharge::buildChargeEntry($params, 'delegated', $fixture['delegate_signers']);
+        $signed = Sorocharge::signEntry(
+            $unsigned,
+            Fixtures::signer(0x44),
+            'GDLVS6J3XQJ2FAM2QJ6HNLNW7OUKJGXOAB7UT4WQTEWZTOBFVUWERBG7',
+            Sorocharge::TESTNET_PASSPHRASE,
+        );
+
+        $verified = Sorocharge::verifyEntry($signed, $params, 1000, Sorocharge::TESTNET_PASSPHRASE);
+
+        self::assertInstanceOf(VerifiedCharge::class, $verified);
+        self::assertSame($fixture['payer'], $verified->payer);
+        self::assertSame('delegated', $verified->credentialKind);
+        self::assertSame($fixture['valid_until_ledger'], $verified->signatureExpirationLedger);
+        self::assertEqualsCanonicalizing($fixture['delegate_signers'], $verified->delegates);
+        // The nonce is random per build, and is the one bound into the entry.
+        self::assertSame($unsigned->signatureExpirationLedger(), $verified->signatureExpirationLedger);
+        self::assertIsInt($verified->nonce);
+    }
+
+    /** Two builds of the same charge never share a nonce, so they are never a replay of each other. */
+    public function testEachBuildGetsAFreshNonce(): void
+    {
+        $fixture = Fixtures::load('legacy_transfer');
+        $params = Fixtures::params($fixture);
+        $nonces = [];
+        for ($i = 0; $i < 8; $i++) {
+            $signed = Sorocharge::signEntry(
+                Sorocharge::buildChargeEntry($params, 'v2'),
+                Fixtures::signer(0x11),
+                $fixture['payer'],
+                Sorocharge::TESTNET_PASSPHRASE,
+            );
+            $nonces[] = Sorocharge::verifyEntry($signed, $params, 1000, Sorocharge::TESTNET_PASSPHRASE)->nonce;
+        }
+        self::assertCount(8, array_unique($nonces));
+    }
+
+    public function testRejectsAZeroExpectedAmountBeforeReadingTheEntry(): void
+    {
+        $this->expectException(AmountNonPositiveException::class);
+        $this->verify($this->entry(), $this->expected(['amount' => '0']));
+    }
+
+    public function testVerifiedChargeCannotBeConstructedFromPhp(): void
+    {
+        $this->expectException(\Throwable::class);
+        new VerifiedCharge();
     }
 }

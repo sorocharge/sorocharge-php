@@ -10,6 +10,7 @@ use Sorocharge\InvalidSignatureException;
 use Sorocharge\NoMatchingCredentialNodeException;
 use Sorocharge\SignedEntry;
 use Sorocharge\SigningFailedException;
+use Sorocharge\UnsupportedSignerAddressException;
 use Sorocharge\Sorocharge;
 use Sorocharge\UnsignedEntry;
 
@@ -153,7 +154,9 @@ final class SignEntryTest extends TestCase
 
     public function testRejectsContractAddressAsSigner(): void
     {
-        $this->expectException(SigningFailedException::class);
+        // Core 0.2.0 reports this as its own variant; before, it was a
+        // SigningFailed. Both extend SorochargeException.
+        $this->expectException(UnsupportedSignerAddressException::class);
         Sorocharge::signEntry(
             self::unsigned('legacy_transfer', 'legacy'),
             Fixtures::signer(0x11),

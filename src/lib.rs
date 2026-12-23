@@ -10,6 +10,8 @@
 mod charge_params;
 mod effects;
 mod errors;
+mod network;
+mod policy;
 mod signer;
 #[cfg(feature = "test-hooks")]
 mod test_hooks;
@@ -21,6 +23,7 @@ use ext_php_rs::prelude::*;
 pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = module.class::<charge_params::ChargeParams>();
     let module = effects::register(verifier::register(signer::register(module)));
+    let module = policy::register(network::register(module));
     #[cfg(feature = "test-hooks")]
     let module = test_hooks::register(module);
     module
