@@ -137,15 +137,25 @@ crash or a wrong payment:
 
 ## Moving the core pin
 
-`Cargo.toml` pins `sorocharge-signer` to an exact tag, never a branch or a
-bare commit. When it moves:
+`Cargo.toml` pins `sorocharge-signer` to an exact tag, never a branch. A bare
+commit is allowed only while core has not tagged the version yet, marked
+TEMPORARY in `Cargo.toml`, and never in a release. When the pin moves:
 
-1. Change the tag and nothing else in that dependency.
-2. Re-copy the golden vectors from the new tag's
-   `tests/golden_vectors/fixtures/` into `tests/fixtures/`. Copy them; never
-   hand-edit a fixture.
-3. Map any new error variant, and add it to the hierarchy test.
-4. Note the version change in `CHANGELOG.md`.
+1. Change the tag (or commit) and nothing else in that dependency. Keep
+   `stellar-xdr` equal to core's own pin, or the XDR types will not match.
+2. Run `python3 scripts/sync_core_fixtures.py`. It copies the golden vectors
+   from the exact commit `Cargo.lock` resolved, and rewrites
+   `tests/fixtures/CORE_FIXTURES.sha256`. Never hand-edit a fixture; CI
+   (`--check`) fails if one differs from core.
+3. Run `python3 scripts/check_error_mapping.py`. For each variant it lists,
+   add the arm in `src/errors.rs`, the class in `php/src/`, the case in
+   `src/test_hooks.rs`, and the row in `ExceptionHierarchyTest`. Core's
+   `SorochargeError` is `#[non_exhaustive]`, so this script, not the
+   compiler, is what catches a forgotten variant.
+4. Bind any new public function core adds, or say in the pull request why
+   not. `README.md` lists what is and is not wrapped.
+5. Update the version table in `README.md` and note the change in
+   `CHANGELOG.md`.
 
 ## Commits and pull requests
 
