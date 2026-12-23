@@ -30,6 +30,12 @@ pub struct Failure {
 }
 
 impl Failure {
+    /// A failure surfacing as the named PHP exception class, for errors that
+    /// are not a `SorochargeError` (a spending-policy violation).
+    pub fn named(class: &'static str, message: impl Into<String>) -> Self {
+        Self::new(class, message)
+    }
+
     fn new(class: &'static str, message: impl Into<String>) -> Self {
         Self {
             class,
@@ -63,9 +69,8 @@ impl From<Failure> for PhpException {
     }
 }
 
-/// Maps a core error to its exception class. The match is exhaustive with no
-/// wildcard arm, so a new `SorochargeError` variant fails to compile here
-/// instead of silently collapsing into a generic exception.
+/// Maps a core error to its exception class. Every variant core 0.2.0 defines
+/// has its own subclass; see the note on the last arm for later variants.
 pub fn to_php(err: SorochargeError) -> Failure {
     let class = match &err {
         SorochargeError::InvalidAddress { .. } => "Sorocharge\\InvalidAddressException",
@@ -89,9 +94,7 @@ pub fn to_php(err: SorochargeError) -> Failure {
         SorochargeError::NoMatchingCredentialNode => {
             "Sorocharge\\NoMatchingCredentialNodeException"
         }
-        // Raised only by verify_transfer_effects, which this binding does not
-        // expose (it is facilitator-side). Mapped anyway: no variant may fall
-        // through to a generic exception.
+        // Raised only by verify_transfer_effects.
         SorochargeError::SimulationEventsMalformed { .. } => {
             "Sorocharge\\SimulationEventsMalformedException"
         }
@@ -101,6 +104,20 @@ pub fn to_php(err: SorochargeError) -> Failure {
         SorochargeError::ExpectedTransferMissing => "Sorocharge\\ExpectedTransferMissingException",
         SorochargeError::SigningFailed { .. } => "Sorocharge\\SigningFailedException",
         SorochargeError::XdrEncodingFailed { .. } => "Sorocharge\\XdrEncodingFailedException",
+        SorochargeError::UnsupportedSignerAddress { .. } => {
+            "Sorocharge\\UnsupportedSignerAddressException"
+        }
+        SorochargeError::NonceGenerationFailed { .. } => {
+            "Sorocharge\\NonceGenerationFailedException"
+        }
+        SorochargeError::AmountNonPositive => "Sorocharge\\AmountNonPositiveException",
+        SorochargeError::UnsupportedNetwork { .. } => "Sorocharge\\UnsupportedNetworkException",
+        // `SorochargeError` is `#[non_exhaustive]` in core since 0.2.0, so the
+        // compiler can no longer prove every variant is listed above. A
+        // variant added in a later core falls back to the base class rather
+        // than failing to build; `scripts/check_error_mapping.py` (run in CI)
+        // fails if the pinned core has a variant that is not mapped here.
+        _ => "Sorocharge\\SorochargeException",
     };
     Failure::new(class, err.to_string())
 }

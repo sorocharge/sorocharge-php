@@ -33,6 +33,20 @@ impl UnsignedEntry {
     pub fn to_xdr(&self) -> BindResult<String> {
         guard(|| xdr_base64(self.inner.as_xdr()))
     }
+
+    /// The ledger this entry's signature will expire at, read back off the
+    /// entry: exactly the `validUntilLedger` it was built with. A payer can
+    /// show this to a user before signing ("valid until ledger N"). An entry
+    /// from `buildChargeEntry` always has one, so this does not throw in
+    /// practice.
+    pub fn signature_expiration_ledger(&self) -> BindResult<i64> {
+        guard(|| {
+            self.inner
+                .signature_expiration_ledger()
+                .map(i64::from)
+                .map_err(to_php)
+        })
+    }
 }
 
 pub(crate) fn xdr_base64(entry: &stellar_xdr::SorobanAuthorizationEntry) -> BindResult<String> {
@@ -130,6 +144,21 @@ impl SignedEntry {
                         reason: format!("not a base64 SorobanAuthorizationEntry: {e}"),
                     })
                 })
+        })
+    }
+
+    /// The ledger this entry's signature expires at, read off its
+    /// credential. Reading it proves nothing about the entry; only
+    /// `Sorocharge::verifyEntry` checks it against what you will accept.
+    ///
+    /// @throws UnsupportedCredentialTypeException for a source-account
+    ///     credential, which has no expiration ledger.
+    pub fn signature_expiration_ledger(&self) -> BindResult<i64> {
+        guard(|| {
+            self.inner
+                .signature_expiration_ledger()
+                .map(i64::from)
+                .map_err(to_php)
         })
     }
 }

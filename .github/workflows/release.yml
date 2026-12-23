@@ -54,9 +54,11 @@ jobs:
           # image retires; when that happens this entry has to go, and an
           # Intel binary would have to be cross-compiled on arm64.
           - { runner: macos-15-intel, label: macos-x86_64, ext: dylib }
-          - { runner: macos-15, label: macos-aarch64, ext: dylib }
+          # macos-26 (Apple Silicon): jobs on macos-15 stopped being given a
+          # runner in December 2026; see ci.yml.
+          - { runner: macos-26, label: macos-aarch64, ext: dylib }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install PHP ${{ matrix.php }} (with php-config / dev headers)
         uses: shivammathur/setup-php@v2
@@ -110,6 +112,9 @@ jobs:
                 "Sorocharge\\Native\\sign_entry",
                 "Sorocharge\\Native\\verify_entry",
                 "Sorocharge\\Native\\verify_transfer_effects",
+                "Sorocharge\\Native\\verify_delegated_threshold",
+                "Sorocharge\\Native\\caip2_for_passphrase",
+                "Sorocharge\\Native\\network_id_hash",
             ], fn (string $f): bool => !function_exists($f)));
             if ($missing !== []) {
               fwrite(STDERR, "missing: " . implode(", ", $missing) . "\n");
@@ -147,7 +152,7 @@ jobs:
           cp "target/release/libsorocharge.${{ matrix.platform.ext }}" "dist/$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.name.outputs.name }}
           path: dist/${{ steps.name.outputs.name }}
@@ -164,9 +169,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

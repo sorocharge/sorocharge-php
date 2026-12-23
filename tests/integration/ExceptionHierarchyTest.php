@@ -14,9 +14,8 @@ final class ExceptionHierarchyTest extends TestCase
 {
     /**
      * Every sorocharge-core SorochargeError variant, paired with the exception
-     * class it must surface as. Kept in lockstep with the Rust enum: a variant
-     * added in core fails to compile in src/errors.rs until it is mapped, and
-     * then belongs here too.
+     * class it must surface as. Kept in lockstep with the Rust enum by
+     * scripts/check_error_mapping.py, which CI runs against the pinned core.
      *
      * @return array<string, array{string, class-string<SorochargeException>}>
      */
@@ -28,7 +27,8 @@ final class ExceptionHierarchyTest extends TestCase
             'AssetMismatch', 'PayerMismatch', 'AmountMismatch', 'RecipientMismatch',
             'InvalidSignature', 'NoMatchingCredentialNode', 'SigningFailed', 'XdrEncodingFailed',
             'ExpirationExceedsAllowance', 'SimulationEventsMalformed', 'UnexpectedBalanceChange',
-            'ExpectedTransferMissing',
+            'ExpectedTransferMissing', 'UnsupportedSignerAddress', 'NonceGenerationFailed',
+            'AmountNonPositive', 'UnsupportedNetwork',
         ];
         $cases = [];
         foreach ($variants as $variant) {

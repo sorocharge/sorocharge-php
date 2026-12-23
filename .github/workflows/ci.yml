@@ -26,13 +26,16 @@ jobs:
         # ("Unable to generate bindings for PHP"). A build that reads the
         # system clang should name its image anyway rather than follow a
         # moving label.
-        os: [ubuntu-24.04, macos-15]
+        # macos-26 (Apple Silicon), not macos-15: from December 2026 jobs on
+        # the macos-15 label sat in `queued` and were never given a runner,
+        # which blocked every pull request behind the required `ci` check.
+        os: [ubuntu-24.04, macos-26]
         exclude:
-          - { os: macos-15, php: "8.2" }
-          - { os: macos-15, php: "8.3" }
-          - { os: macos-15, php: "8.4" }
+          - { os: macos-26, php: "8.2" }
+          - { os: macos-26, php: "8.3" }
+          - { os: macos-26, php: "8.4" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install PHP ${{ matrix.php }} (with php-config / dev headers)
         uses: shivammathur/setup-php@v2
@@ -66,6 +69,14 @@ jobs:
       - name: build extension
         run: cargo build --release
 
+      # Both read the exact sorocharge-core source Cargo.lock pins, so the
+      # binding can never quietly fall behind the engine it wraps.
+      - name: every core error variant has its own PHP exception
+        run: cargo metadata --format-version 1 --locked | python3 scripts/check_error_mapping.py
+
+      - name: test fixtures match the pinned core's golden vectors
+        run: cargo metadata --format-version 1 --locked | python3 scripts/sync_core_fixtures.py --check
+
       - name: composer install
         # ext-sorocharge is the extension this repo builds; it can't be
         # installed before the build, so skip only that platform check.
@@ -87,7 +98,7 @@ jobs:
     # has already broken this repo once.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -95,7 +106,7 @@ jobs:
         run: git fetch origin main:refs/remotes/origin/main || true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 

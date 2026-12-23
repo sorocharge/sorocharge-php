@@ -108,7 +108,7 @@ pub(crate) fn parse_address(strkey: &str) -> BindResult<Address> {
 /// digits, no sign, no whitespace, no leading zeros. Rejecting rather than
 /// normalizing (`" 10"`, `"+10"`, `"010"`, `"1e3"`, `"10.0"`) keeps a typo in
 /// an amount from being silently reinterpreted as a different amount.
-fn parse_amount(amount: &str) -> BindResult<i128> {
+pub(crate) fn parse_amount(amount: &str) -> BindResult<i128> {
     let canonical = !amount.is_empty()
         && amount.bytes().all(|b| b.is_ascii_digit())
         && (amount == "0" || !amount.starts_with('0'));

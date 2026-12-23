@@ -6,6 +6,7 @@ namespace Sorocharge\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sorocharge\AmountNonPositiveException;
 use Sorocharge\ChargeParams;
 use Sorocharge\DuplicateDelegateSignerException;
 use Sorocharge\EmptyDelegateSignersException;
@@ -120,5 +121,22 @@ final class BuildChargeEntryTest extends TestCase
     {
         $this->expectException(\Throwable::class);
         new UnsignedEntry();
+    }
+
+    /** Core 0.2.0 refuses a zero charge when building, not only when verifying. */
+    public function testRefusesAZeroAmount(): void
+    {
+        $fixture = Fixtures::load('legacy_transfer');
+        $fixture['amount'] = '0';
+        $this->expectException(AmountNonPositiveException::class);
+        Sorocharge::buildChargeEntry(Fixtures::params($fixture), 'legacy');
+    }
+
+    #[DataProvider('credentialKinds')]
+    public function testReportsTheExpiryItWasBuiltWith(string $kind, string $fixtureName): void
+    {
+        $fixture = Fixtures::load($fixtureName);
+        $entry = Sorocharge::buildChargeEntry(Fixtures::params($fixture), $kind, $fixture['delegate_signers'] ?? []);
+        self::assertSame($fixture['valid_until_ledger'], $entry->signatureExpirationLedger());
     }
 }
