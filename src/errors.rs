@@ -113,11 +113,22 @@ pub fn to_php(err: SorochargeError) -> Failure {
         SorochargeError::AmountNonPositive => "Sorocharge\\AmountNonPositiveException",
         SorochargeError::UnsupportedNetwork { .. } => "Sorocharge\\UnsupportedNetworkException",
         // `SorochargeError` is `#[non_exhaustive]` in core since 0.2.0, so the
-        // compiler can no longer prove every variant is listed above. A
-        // variant added in a later core falls back to the base class rather
-        // than failing to build; `scripts/check_error_mapping.py` (run in CI)
-        // fails if the pinned core has a variant that is not mapped here.
-        _ => "Sorocharge\\SorochargeException",
+        // compiler can no longer prove every variant is listed above, and
+        // `scripts/check_error_mapping.py` (run in CI) is what fails when the
+        // pinned core has a variant that is not mapped here.
+        //
+        // If one slips through anyway, it must still surface inside the
+        // documented hierarchy. It cannot name `SorochargeException` itself:
+        // that class is abstract, so throwing it fails and the caller gets a
+        // bare `\Error` that `catch (SorochargeException)` misses, which a
+        // verifier could mistake for something other than a refusal. An
+        // unmapped variant is a bug in this binding, which is exactly what
+        // `InternalErrorException` means.
+        _ => {
+            return internal_error(&format!(
+                "sorocharge-core error not mapped by this extension: {err}"
+            ))
+        }
     };
     Failure::new(class, err.to_string())
 }
