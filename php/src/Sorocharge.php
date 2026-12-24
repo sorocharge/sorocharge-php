@@ -37,6 +37,10 @@ final class Sorocharge
      *     delegates passed with a kind that doesn't use them.
      * @throws EmptyDelegateSignersException for `'delegated'` with no delegates.
      * @throws DuplicateDelegateSignerException if a delegate is listed twice.
+     * @throws PayerAsDelegateException if the payer is listed as one of its
+     *     own delegates.
+     * @throws PayerEqualsRecipientException if `$params` names the same
+     *     address as payer and recipient.
      * @throws InvalidAddressException for a delegate that isn't a valid strkey.
      * @throws SorochargeException for any other failure in sorocharge-core.
      */
@@ -96,11 +100,13 @@ final class Sorocharge
      *    `$expected->validUntilLedger`, i.e. longer than you agreed to accept.
      *    Set it to the latest expiry you will honor, not the current ledger.
      * 3. UnexpectedInvocationShapeException: not a single SEP-41 transfer.
-     * 4. AssetMismatchException
-     * 5. PayerMismatchException: the authorizing address is not the payer.
-     * 6. AmountMismatchException
-     * 7. RecipientMismatchException
-     * 8. InvalidSignatureException: no attached signature verifies for
+     * 4. PayerEqualsRecipientException: `$expected`, or the entry's transfer,
+     *    names the same address as payer and recipient.
+     * 5. AssetMismatchException
+     * 6. PayerMismatchException: the authorizing address is not the payer.
+     * 7. AmountMismatchException
+     * 8. RecipientMismatchException
+     * 9. InvalidSignatureException: no attached signature verifies for
      *    `$networkPassphrase`.
      *
      * For a delegated entry this proves at least one delegate signature is
@@ -113,7 +119,9 @@ final class Sorocharge
      * stop the same entry being presented twice.
      *
      * @throws SorochargeException (one of the subclasses above), or
-     *     UnsupportedCredentialTypeException for a source-account credential.
+     *     UnsupportedCredentialTypeException for a source-account credential,
+     *     or NestedDelegatesUnsupportedException for nested CAP-71 delegate
+     *     nodes, which sorocharge-core does not interpret.
      * @throws \InvalidArgumentException for a negative or out-of-range
      *     `$currentLedger`, or an empty network passphrase.
      */

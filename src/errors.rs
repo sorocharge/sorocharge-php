@@ -69,7 +69,7 @@ impl From<Failure> for PhpException {
     }
 }
 
-/// Maps a core error to its exception class. Every variant core 0.2.0 defines
+/// Maps a core error to its exception class. Every variant the pinned core defines
 /// has its own subclass; see the note on the last arm for later variants.
 pub fn to_php(err: SorochargeError) -> Failure {
     let class = match &err {
@@ -112,6 +112,14 @@ pub fn to_php(err: SorochargeError) -> Failure {
         }
         SorochargeError::AmountNonPositive => "Sorocharge\\AmountNonPositiveException",
         SorochargeError::UnsupportedNetwork { .. } => "Sorocharge\\UnsupportedNetworkException",
+        SorochargeError::InvalidSecretSeed => "Sorocharge\\InvalidSecretSeedException",
+        SorochargeError::PayerAsDelegate => "Sorocharge\\PayerAsDelegateException",
+        SorochargeError::UnsortedDelegateSigners => "Sorocharge\\UnsortedDelegateSignersException",
+        SorochargeError::UnsignedEntry => "Sorocharge\\UnsignedEntryException",
+        SorochargeError::NestedDelegatesUnsupported => {
+            "Sorocharge\\NestedDelegatesUnsupportedException"
+        }
+        SorochargeError::PayerEqualsRecipient => "Sorocharge\\PayerEqualsRecipientException",
         // `SorochargeError` is `#[non_exhaustive]` in core since 0.2.0, so the
         // compiler can no longer prove every variant is listed above, and
         // `scripts/check_error_mapping.py` (run in CI) is what fails when the

@@ -28,7 +28,9 @@ final class ExceptionHierarchyTest extends TestCase
             'InvalidSignature', 'NoMatchingCredentialNode', 'SigningFailed', 'XdrEncodingFailed',
             'ExpirationExceedsAllowance', 'SimulationEventsMalformed', 'UnexpectedBalanceChange',
             'ExpectedTransferMissing', 'UnsupportedSignerAddress', 'NonceGenerationFailed',
-            'AmountNonPositive', 'UnsupportedNetwork',
+            'AmountNonPositive', 'UnsupportedNetwork', 'InvalidSecretSeed', 'PayerAsDelegate',
+            'UnsortedDelegateSigners', 'UnsignedEntry', 'NestedDelegatesUnsupported',
+            'PayerEqualsRecipient',
         ];
         $cases = [];
         foreach ($variants as $variant) {
