@@ -15,9 +15,12 @@ crate-type = ["cdylib"]
 [dependencies]
 ext-php-rs = { version = "=0.16.0" }
 # Pinned to an exact core commit. TEMPORARY: sorocharge-core's workspace is at
-# 0.2.0 but has no v0.2.0 tag yet. Swap `rev` for `tag = "v0.2.0"` once that
-# tag exists, and never cut a release of this package before then (CLAUDE.md §3).
-sorocharge-signer = { git = "https://github.com/sorocharge/sorocharge-core.git", rev = "d1b4af484aeb82ba96295ee07f068d58131a3fbf" }
+# 0.2.0 but has no v0.2.0 tag yet. This is core main as of 2026-12-24, which
+# adds the PayerEqualsRecipient, PayerAsDelegate and nested-delegate refusals.
+# Swap `rev` for `tag = "v0.2.0"` once that tag exists (and check it is this
+# commit or later), and never cut a release of this package before then
+# (CLAUDE.md §3).
+sorocharge-signer = { git = "https://github.com/sorocharge/sorocharge-core.git", rev = "7da96f5de5775f6c1fa4ed836360b415d0f50b9f" }
 # Must match sorocharge-core's own pin exactly, or `Address` and the
 # `SorobanAuthorizationEntry` inside Unsigned/SignedEntry are different types.
 stellar-xdr = { version = "=30.0.0", features = ["std", "base64"] }

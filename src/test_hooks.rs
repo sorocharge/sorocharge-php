@@ -67,6 +67,12 @@ pub fn throw_core_error(variant: &str) -> BindResult<()> {
             "UnsupportedNetwork" => SorochargeError::UnsupportedNetwork {
                 network: "test".to_string(),
             },
+            "InvalidSecretSeed" => SorochargeError::InvalidSecretSeed,
+            "PayerAsDelegate" => SorochargeError::PayerAsDelegate,
+            "UnsortedDelegateSigners" => SorochargeError::UnsortedDelegateSigners,
+            "UnsignedEntry" => SorochargeError::UnsignedEntry,
+            "NestedDelegatesUnsupported" => SorochargeError::NestedDelegatesUnsupported,
+            "PayerEqualsRecipient" => SorochargeError::PayerEqualsRecipient,
             other => return Err(invalid_argument(format!("unknown variant: {other}"))),
         };
         Err(to_php(err))

@@ -11,6 +11,8 @@ use Sorocharge\ChargeParams;
 use Sorocharge\DuplicateDelegateSignerException;
 use Sorocharge\EmptyDelegateSignersException;
 use Sorocharge\InvalidAddressException;
+use Sorocharge\PayerAsDelegateException;
+use Sorocharge\PayerEqualsRecipientException;
 use Sorocharge\Sorocharge;
 use Sorocharge\UnsignedEntry;
 
@@ -103,6 +105,28 @@ final class BuildChargeEntryTest extends TestCase
         $delegate = $fixture['delegate_signers'][0];
         $this->expectException(DuplicateDelegateSignerException::class);
         Sorocharge::buildChargeEntry(Fixtures::params($fixture), 'delegated', [$delegate, $delegate]);
+    }
+
+    /** CAP-71-01 forbids the payer from also being one of its own delegates. */
+    public function testDelegatedRejectsThePayerAsADelegate(): void
+    {
+        $fixture = Fixtures::load('delegated_transfer');
+        $this->expectException(PayerAsDelegateException::class);
+        Sorocharge::buildChargeEntry(
+            Fixtures::params($fixture),
+            'delegated',
+            [$fixture['delegate_signers'][0], $fixture['payer']],
+        );
+    }
+
+    /** A charge from an address to itself moves no value; core refuses to build one. */
+    #[DataProvider('credentialKinds')]
+    public function testRefusesPayerEqualToRecipient(string $kind, string $fixtureName): void
+    {
+        $fixture = Fixtures::load($fixtureName);
+        $fixture['recipient'] = $fixture['payer'];
+        $this->expectException(PayerEqualsRecipientException::class);
+        Sorocharge::buildChargeEntry(Fixtures::params($fixture), $kind, $fixture['delegate_signers'] ?? []);
     }
 
     public function testDelegatedRejectsInvalidDelegateAddress(): void

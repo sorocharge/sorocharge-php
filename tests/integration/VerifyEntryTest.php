@@ -12,6 +12,7 @@ use Sorocharge\ChargeParams;
 use Sorocharge\ExpirationExceedsAllowanceException;
 use Sorocharge\ExpiredEntryException;
 use Sorocharge\InvalidSignatureException;
+use Sorocharge\PayerEqualsRecipientException;
 use Sorocharge\PayerMismatchException;
 use Sorocharge\RecipientMismatchException;
 use Sorocharge\SignedEntry;
@@ -27,6 +28,13 @@ use Sorocharge\XdrEncodingFailedException;
 final class VerifyEntryTest extends TestCase
 {
     private const OTHER_CONTRACT = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
+
+    /**
+     * An account that is neither the fixture's payer nor its recipient (seed
+     * 0x44). The mismatch tests used to swap payer and recipient, which since
+     * core added PayerEqualsRecipient is refused by that earlier check.
+     */
+    private const OTHER_ACCOUNT = 'GDLVS6J3XQJ2FAM2QJ6HNLNW7OUKJGXOAB7UT4WQTEWZTOBFVUWERBG7';
 
     /** @var array<string, mixed> */
     private array $fixture;
@@ -153,6 +161,17 @@ final class VerifyEntryTest extends TestCase
     public function testRejectsPayerMismatch(): void
     {
         $this->expectException(PayerMismatchException::class);
+        $this->verify($this->entry(), $this->expected(['payer' => self::OTHER_ACCOUNT]));
+    }
+
+    /**
+     * Expecting a charge from an address to itself is refused outright, and
+     * before the payer and recipient checks, so it cannot be mistaken for an
+     * ordinary mismatch.
+     */
+    public function testRejectsExpectedPayerEqualToRecipient(): void
+    {
+        $this->expectException(PayerEqualsRecipientException::class);
         $this->verify($this->entry(), $this->expected(['payer' => $this->fixture['recipient']]));
     }
 
@@ -165,7 +184,7 @@ final class VerifyEntryTest extends TestCase
     public function testRejectsRecipientMismatch(): void
     {
         $this->expectException(RecipientMismatchException::class);
-        $this->verify($this->entry(), $this->expected(['recipient' => $this->fixture['payer']]));
+        $this->verify($this->entry(), $this->expected(['recipient' => self::OTHER_ACCOUNT]));
     }
 
     public function testRejectsTamperedSignature(): void

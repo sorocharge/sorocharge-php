@@ -55,14 +55,23 @@ binding against core's own golden vectors.
 - `examples/x402-payer-guard.php`: an agent that pays a fair x402 charge and
   refuses an inflated or misdirected one before signing. Runs with no
   network or keys, and the suite runs it.
-- 64 tests (115 to 179).
+- Exceptions for the six errors core main added after `d1b4af4`:
+  `PayerEqualsRecipientException`, `PayerAsDelegateException`,
+  `NestedDelegatesUnsupportedException`, `UnsortedDelegateSignersException`,
+  `UnsignedEntryException` and `InvalidSecretSeedException`.
+- 81 tests (115 to 196).
 
 ### Changed
 
 - **Core pin:** `sorocharge-signer` v0.1.2 to the 0.2.0 workspace, and
   `stellar-xdr` 28.0.0 to 30.0.0 to match it. Pinned to core commit
-  `d1b4af4` because core has not tagged `v0.2.0` yet; the pin moves to the
-  tag before this is released.
+  `7da96f5` (core main on 2026-12-24) because core has not tagged `v0.2.0`
+  yet; the pin moves to the tag before this is released.
+- **Possibly breaking:** a charge whose payer and recipient are the same
+  address is refused with `PayerEqualsRecipientException`, by both
+  `buildChargeEntry` and `verifyEntry` (where it is checked right after the
+  invocation shape, before the asset). A delegated entry listing the payer
+  among its own delegates is refused with `PayerAsDelegateException`.
 - **Possibly breaking:** signing with a contract (`C...`) or muxed address
   now throws `UnsupportedSignerAddressException` instead of
   `SigningFailedException`. Both still extend `SorochargeException`.
@@ -70,9 +79,15 @@ binding against core's own golden vectors.
   built (`AmountNonPositiveException`), not only when it is verified.
 - `verifyEntry` returns `VerifiedCharge` instead of `void`. Code that
   ignores the return value is unaffected.
-- An error variant added in a later core surfaces as the base
-  `SorochargeException` instead of failing to compile; the CI check above
-  catches it first.
+- An error variant added in a later core, and not yet mapped here, surfaces
+  as `InternalErrorException` instead of failing to compile; the CI check
+  above catches it first.
+
+### Fixed
+
+- That fallback used to name the abstract `SorochargeException`, which
+  cannot be thrown, so an unmapped core error reached PHP as a bare `\Error`
+  that `catch (SorochargeException)` missed.
 
 ## [0.2.1] — 2026-11-04
 
