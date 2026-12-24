@@ -39,6 +39,27 @@ final class Sorocharge
      * @throws DuplicateDelegateSignerException if a delegate is listed twice.
      * @throws InvalidAddressException for a delegate that isn't a valid strkey.
      * @throws SorochargeException for any other failure in sorocharge-core.
+     *
+     * Example: a payer authorizes 0.5 XLM, valid for about five minutes of
+     * ledgers. Amounts are base-unit strings, never ints.
+     *
+     * ```php
+     * $charge = new ChargeParams(
+     *     assetContract: 'CAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGGJH',
+     *     amount: '5000000', // 0.5 XLM in stroops
+     *     payer: 'GDIEVMRSOQV3JKZ2CNUL2RQV4TTNAISKW4NAC25PQUQKGMWJO6DTOAE7',
+     *     recipient: 'GCQJVJPUPJTVTABP7FK7RXBNFIKKLSM5EO7JP6DECJ77SOBUKWSPB64N',
+     *     validUntilLedger: $currentLedger + 60,
+     * );
+     *
+     * // AddressV2 credentials are mandatory from protocol 28.
+     * $unsigned = Sorocharge::buildChargeEntry($charge, 'v2');
+     *
+     * // A delegated entry names its delegate signers; other kinds take none.
+     * $delegated = Sorocharge::buildChargeEntry($charge, 'delegated', [
+     *     'GDLVS6J3XQJ2FAM2QJ6HNLNW7OUKJGXOAB7UT4WQTEWZTOBFVUWERBG7',
+     * ]);
+     * ```
      */
     public static function buildChargeEntry(
         ChargeParams $params,
@@ -73,6 +94,21 @@ final class Sorocharge
      *     Ed25519 account (`G...`), e.g. a contract or muxed address.
      * @throws InvalidAddressException if `$publicAddress` is not a valid strkey.
      * @throws \InvalidArgumentException for an empty network passphrase.
+     *
+     * Example: sign with ext-sodium, the key loaded from wherever you keep
+     * it. Only the closure ever touches it. `$unsigned` is the entry from
+     * buildChargeEntry.
+     *
+     * ```php
+     * $secretKey = loadPayerSecretKey(); // your code: 64-byte ed25519 secret key
+     * $signed = Sorocharge::signEntry(
+     *     $unsigned,
+     *     fn (string $preimage): string => sodium_crypto_sign_detached($preimage, $secretKey),
+     *     'GDIEVMRSOQV3JKZ2CNUL2RQV4TTNAISKW4NAC25PQUQKGMWJO6DTOAE7', // the payer
+     *     Sorocharge::TESTNET_PASSPHRASE,
+     * );
+     * $wire = $signed->toXdr(); // base64 XDR for your x402/MPP payload
+     * ```
      */
     public static function signEntry(
         UnsignedEntry $entry,
@@ -116,6 +152,34 @@ final class Sorocharge
      *     UnsupportedCredentialTypeException for a source-account credential.
      * @throws \InvalidArgumentException for a negative or out-of-range
      *     `$currentLedger`, or an empty network passphrase.
+     *
+     * Example: the payee decodes what arrived and checks it against the
+     * charge it asked for. `validUntilLedger` is the latest expiry it will
+     * accept.
+     *
+     * ```php
+     * $expected = new ChargeParams(
+     *     'CAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGGJH',
+     *     '5000000',
+     *     'GDIEVMRSOQV3JKZ2CNUL2RQV4TTNAISKW4NAC25PQUQKGMWJO6DTOAE7',
+     *     'GCQJVJPUPJTVTABP7FK7RXBNFIKKLSM5EO7JP6DECJ77SOBUKWSPB64N',
+     *     $currentLedger + 60,
+     * );
+     * try {
+     *     $verified = Sorocharge::verifyEntry(
+     *         SignedEntry::fromXdr($wire),
+     *         $expected,
+     *         $currentLedger,
+     *         Sorocharge::TESTNET_PASSPHRASE,
+     *     );
+     *     // Refuse a (payer, nonce) pair you have already accepted.
+     *     $replayKey = $verified->payer . ':' . $verified->nonce;
+     * } catch (AmountMismatchException $e) {
+     *     // Presented for a different amount than you asked for.
+     * } catch (SorochargeException $e) {
+     *     // Any other failed check: do not serve the request.
+     * }
+     * ```
      */
     public static function verifyEntry(
         SignedEntry $entry,
@@ -219,6 +283,23 @@ final class Sorocharge
      * @throws ExpectedTransferMissingException if the expected transfer is
      *     not among the events.
      * @throws \InvalidArgumentException if `$events` holds a non-string.
+     *
+     * Example: after verifyEntry passes, simulate the transaction that
+     * carries the entry with your own RPC client, and check its events
+     * against the same ChargeParams before submitting.
+     *
+     * ```php
+     * // From Soroban RPC's simulateTransaction response.
+     * $events = $simulation['diagnosticEventsXdr'] ?? [];
+     * try {
+     *     Sorocharge::verifyTransferEffects($events, $expected);
+     *     // Exactly the expected transfer and nothing else: safe to submit.
+     * } catch (UnexpectedBalanceChangeException $e) {
+     *     // The transaction would also move funds you did not agree to.
+     * } catch (SorochargeException $e) {
+     *     // Malformed events, or the expected transfer is missing.
+     * }
+     * ```
      */
     public static function verifyTransferEffects(array $events, ChargeParams $expected): void
     {
