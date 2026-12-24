@@ -49,7 +49,7 @@ before you submit, and especially before you sponsor the fees.
 
 | sorocharge-php | sorocharge-core (`sorocharge-signer`) | `stellar-xdr` |
 |---|---|---|
-| unreleased (`main`) | 0.2.0, pinned to commit `d1b4af4` until core tags `v0.2.0` | 30.0.0 |
+| unreleased (`main`) | 0.2.0, pinned to commit `7da96f5` until core tags `v0.2.0` | 30.0.0 |
 | 0.2.0, 0.2.1 | v0.1.2 | 28.0.0 |
 | 0.1.0 | v0.1.2 | 28.0.0 |
 
@@ -230,7 +230,11 @@ Every `sorocharge-core` error has its own class, all extending the abstract
 `NoMatchingCredentialNodeException`, `SigningFailedException`,
 `UnsupportedSignerAddressException`, `XdrEncodingFailedException`,
 `NonceGenerationFailedException`, `AmountNonPositiveException`,
-`UnsupportedNetworkException`, and the simulation-check exceptions
+`UnsupportedNetworkException`, `PayerEqualsRecipientException` (a charge from
+an address to itself, refused by both `buildChargeEntry` and `verifyEntry`),
+`PayerAsDelegateException`, `NestedDelegatesUnsupportedException`,
+`UnsortedDelegateSignersException`, `UnsignedEntryException`,
+`InvalidSecretSeedException`, and the simulation-check exceptions
 `SimulationEventsMalformedException`, `UnexpectedBalanceChangeException`, and
 `ExpectedTransferMissingException`. The last three come only from
 `verifyTransferEffects`: malformed or undecodable events, a balance movement
@@ -246,7 +250,8 @@ unknown credential kind, delegates where none belong) throws SPL's
 failure.
 
 A Rust panic never crosses into PHP: it surfaces as
-`Sorocharge\InternalErrorException`. That is always a bug here, so please
+`Sorocharge\InternalErrorException`, as does a core error this build does not
+map to its own class. That is always a bug here, so please
 report it. A fatal error inside your `$signPreimage` callback stops the script
 exactly as it would anywhere else.
 
