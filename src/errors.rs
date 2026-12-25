@@ -162,3 +162,242 @@ fn panic_message(payload: &(dyn Any + Send)) -> &str {
         .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
         .unwrap_or("non-string panic payload")
 }
+
+#[cfg(test)]
+impl Failure {
+    /// The PHP class this failure will be thrown as.
+    pub(crate) fn class(&self) -> &'static str {
+        self.class
+    }
+
+    /// The exception message.
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+/// Pure-Rust checks of the error mapping, with no PHP runtime. The PHPUnit
+/// suite proves the same mapping end to end through `throw_core_error`; these
+/// fail faster and name the variant, and the file checks catch a class string
+/// in `to_php` that has no matching class in `php/src/`.
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::path::PathBuf;
+
+    use super::*;
+
+    /// Every `SorochargeError` variant of the pinned core. When the core pin
+    /// moves and adds a variant, add it here as well as in `to_php`:
+    /// `every_exception_class_in_php_src_is_reachable` fails until you do.
+    fn all_variants() -> Vec<SorochargeError> {
+        let s = || "detail".to_string();
+        vec![
+            SorochargeError::InvalidAddress { strkey: s() },
+            SorochargeError::UnsupportedCredentialType,
+            SorochargeError::EmptyDelegateSigners,
+            SorochargeError::DuplicateDelegateSigner,
+            SorochargeError::ExpiredEntry {
+                valid_until_ledger: 1,
+                current_ledger: 2,
+            },
+            SorochargeError::ExpirationExceedsAllowance {
+                signature_expiration_ledger: 3,
+                allowed_until_ledger: 2,
+            },
+            SorochargeError::UnexpectedInvocationShape,
+            SorochargeError::AssetMismatch,
+            SorochargeError::PayerMismatch,
+            SorochargeError::AmountMismatch,
+            SorochargeError::RecipientMismatch,
+            SorochargeError::InvalidSignature,
+            SorochargeError::NoMatchingCredentialNode,
+            SorochargeError::SimulationEventsMalformed { reason: s() },
+            SorochargeError::UnexpectedBalanceChange { reason: s() },
+            SorochargeError::ExpectedTransferMissing,
+            SorochargeError::SigningFailed { reason: s() },
+            SorochargeError::UnsupportedSignerAddress { address: s() },
+            SorochargeError::XdrEncodingFailed { reason: s() },
+            SorochargeError::NonceGenerationFailed { reason: s() },
+            SorochargeError::AmountNonPositive,
+            SorochargeError::UnsupportedNetwork { network: s() },
+        ]
+    }
+
+    /// `InvalidAddress { strkey: .. }` -> `InvalidAddress`.
+    fn variant_name(err: &SorochargeError) -> String {
+        format!("{err:?}")
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    fn php_src(short_name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("php/src")
+            .join(format!("{short_name}.php"))
+    }
+
+    fn short_name(class: &str) -> &str {
+        class
+            .strip_prefix("Sorocharge\\")
+            .unwrap_or_else(|| panic!("{class} is outside the Sorocharge namespace"))
+    }
+
+    #[test]
+    fn each_variant_maps_to_the_class_named_after_it() {
+        for err in all_variants() {
+            let expected = format!("Sorocharge\\{}Exception", variant_name(&err));
+            assert_eq!(to_php(err.clone()).class(), expected, "{err:?}");
+        }
+    }
+
+    #[test]
+    fn no_two_variants_share_a_class() {
+        let mut seen = HashSet::new();
+        for err in all_variants() {
+            let class = to_php(err.clone()).class();
+            assert!(
+                seen.insert(class),
+                "{class} is mapped twice (again by {err:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn the_message_is_cores_display_text_unchanged() {
+        for err in all_variants() {
+            assert_eq!(to_php(err.clone()).message(), err.to_string(), "{err:?}");
+        }
+    }
+
+    #[test]
+    fn values_a_variant_carries_reach_the_message() {
+        let expired = to_php(SorochargeError::ExpiredEntry {
+            valid_until_ledger: 4_294_967_295,
+            current_ledger: 7,
+        });
+        assert!(expired.message().contains("4294967295"));
+        assert!(expired.message().contains('7'));
+
+        let address = "GNOTAVALIDSTRKEY";
+        let invalid = to_php(SorochargeError::InvalidAddress {
+            strkey: address.to_string(),
+        });
+        assert!(invalid.message().contains(address));
+    }
+
+    #[test]
+    fn each_mapped_class_exists_in_php_src_as_a_final_subclass() {
+        for err in all_variants() {
+            let class = to_php(err.clone()).class();
+            let short = short_name(class);
+            let path = php_src(short);
+            let source = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("{class}: cannot read {}: {e}", path.display()));
+            assert!(
+                source.contains("namespace Sorocharge;"),
+                "{} is not in the Sorocharge namespace",
+                path.display()
+            );
+            assert!(
+                source.contains(&format!("final class {short} extends SorochargeException")),
+                "{} does not declare final class {short} extends SorochargeException",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn every_exception_class_in_php_src_is_reachable() {
+        // Thrown by something other than `to_php`, or never thrown at all.
+        let not_from_to_php = [
+            "SorochargeException",      // abstract base
+            "InternalErrorException",   // guard() and internal_error()
+            "PolicyViolationException", // policy.rs, via Failure::named
+        ];
+        let mapped: HashSet<String> = all_variants()
+            .into_iter()
+            .map(|err| short_name(to_php(err).class()).to_string())
+            .collect();
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("php/src");
+        for entry in std::fs::read_dir(&dir).expect("php/src is readable") {
+            let name = entry.expect("dir entry").file_name();
+            let name = name.to_string_lossy();
+            let Some(class) = name.strip_suffix(".php") else {
+                continue;
+            };
+            if !class.ends_with("Exception") || not_from_to_php.contains(&class) {
+                continue;
+            }
+            assert!(
+                mapped.contains(class),
+                "php/src/{name} is not produced by any variant in all_variants(); \
+                 map its variant in to_php and list it in all_variants"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_argument_is_spl_and_outside_the_hierarchy() {
+        let failure = invalid_argument("bad amount");
+        assert_eq!(failure.class(), "InvalidArgumentException");
+        assert_eq!(failure.message(), "bad amount");
+    }
+
+    #[test]
+    fn internal_error_is_internal_error_exception() {
+        let failure = internal_error("oops");
+        assert_eq!(failure.class(), "Sorocharge\\InternalErrorException");
+        assert_eq!(failure.message(), "internal error: oops");
+    }
+
+    #[test]
+    fn named_keeps_class_and_message() {
+        let failure = Failure::named("Sorocharge\\PolicyViolationException", "over cap");
+        assert_eq!(failure.class(), "Sorocharge\\PolicyViolationException");
+        assert_eq!(failure.message(), "over cap");
+    }
+
+    #[test]
+    fn guard_passes_ok_through() {
+        assert_eq!(guard(|| Ok(42)).expect("ok"), 42);
+    }
+
+    #[test]
+    fn guard_passes_an_error_through_unchanged() {
+        let failure =
+            guard::<()>(|| Err(to_php(SorochargeError::AmountMismatch))).expect_err("err");
+        assert_eq!(failure.class(), "Sorocharge\\AmountMismatchException");
+        assert_eq!(
+            failure.message(),
+            SorochargeError::AmountMismatch.to_string()
+        );
+    }
+
+    #[test]
+    fn guard_turns_a_str_panic_into_internal_error() {
+        let failure = guard::<()>(|| panic!("boom")).expect_err("panic caught");
+        assert_eq!(failure.class(), "Sorocharge\\InternalErrorException");
+        assert_eq!(failure.message(), "internal error: Rust panic: boom");
+    }
+
+    #[test]
+    fn guard_turns_a_formatted_panic_into_internal_error() {
+        let n = 3;
+        let failure = guard::<()>(|| panic!("boom {n}")).expect_err("panic caught");
+        assert_eq!(failure.class(), "Sorocharge\\InternalErrorException");
+        assert_eq!(failure.message(), "internal error: Rust panic: boom 3");
+    }
+
+    #[test]
+    fn guard_turns_a_non_string_panic_into_internal_error() {
+        let failure = guard::<()>(|| std::panic::panic_any(7_u8)).expect_err("panic caught");
+        assert_eq!(failure.class(), "Sorocharge\\InternalErrorException");
+        assert_eq!(
+            failure.message(),
+            "internal error: Rust panic: non-string panic payload"
+        );
+    }
+}
