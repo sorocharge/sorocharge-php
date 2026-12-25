@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Builds the extension with the test hooks and runs the PHPUnit suite
-# against it. Extra arguments are passed through to PHPUnit.
+# Runs the Rust unit tests, then builds the extension with the test hooks
+# and runs the PHPUnit suite against it. Extra arguments are passed through
+# to PHPUnit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The conversion and error-mapping unit tests need no PHP runtime and take a
+# second; running them first fails fast on a boundary bug before PHPUnit.
+cargo test --lib
 
 cargo build --features test-hooks
 
