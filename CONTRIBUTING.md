@@ -49,7 +49,9 @@ composer install --ignore-platform-req=ext-sorocharge
 composer test                   # rebuilds with test hooks, runs PHPUnit against it
 ```
 
-`composer test` builds its own copy with the `test-hooks` feature and loads it
+`composer test` first runs the Rust unit tests (`cargo test --lib`), which
+check the amount, ledger and address conversions and the error mapping with
+no PHP runtime. It then builds its own copy with the `test-hooks` feature and loads it
 with `-d extension=`, so you do **not** need the extension in your `php.ini`
 to run the suite. If one is already there, the script refuses to run rather
 than silently testing the wrong binary — PHP keeps the first module of a given
@@ -102,14 +104,18 @@ stub. A change to the binding layer is not finished until it has tests, and
 built without the test hooks, so a missing extension fails loudly instead of
 skipping.
 
-Specifically:
+The Rust unit tests in `src/` are a faster layer underneath that suite, not
+a replacement for it. Specifically:
 
 - Every native function needs at least a happy path **and** a thrown-exception
   path, exercised through the compiled extension.
 - A new `SorochargeError` variant from the core must be mapped explicitly in
-  `src/errors.rs`. The match has no wildcard arm, so an unmapped variant fails
-  to compile — do not add a catch-all to get it building. Add the variant to
-  `coreErrorVariants()` in `tests/integration/ExceptionHierarchyTest.php` too.
+  `src/errors.rs`. Core's enum is `#[non_exhaustive]`, so the match needs a
+  wildcard arm and the compiler will not catch a missing variant:
+  `composer core:check` and the `core-parity` CI job do. Never route a real
+  variant through the wildcard. Add the variant to `all_variants()` in the
+  unit tests at the bottom of `src/errors.rs`, and to `coreErrorVariants()`
+  in `tests/integration/ExceptionHierarchyTest.php`.
 - If you add, remove or rename anything the extension exposes, update
   `php/stubs/sorocharge.stub.php` in the same commit.
   `tests/integration/StubsTest.php` compares the stub against the loaded
