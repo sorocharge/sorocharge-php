@@ -323,3 +323,150 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(build_charge_entry))
         .function(wrap_function!(sign_entry))
 }
+
+/// Pure-Rust checks of the two-pass signing bridge, with no PHP runtime.
+/// `FixedSignature`'s preimage check is the only thing standing between a
+/// changed signing payload and a signature attached over the wrong bytes,
+/// and no PHP test can reach it, so it is pinned here.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TESTNET: &str = "Test SDF Network ; September 2015";
+    const PUBNET: &str = "Public Global Stellar Network ; September 2015";
+    const PAYER: &str = "GA2LJWIEGFLMW3OPBPVQUKKJW5KZZFANFPFW3PUMKOU3GATY4OTUMEE4";
+    const RECIPIENT: &str = "GAGVZMODPYFTULIVSY3RGFADIC5LF4LLSN37N4MFWGNZ57TYBXL2LQQX";
+    const ASSET: &str = "CBM44TNMCPYIFJO4PSMDZA7IXKJRRNHA6EOWNWI3X4V47DDC7WQXXD3E";
+
+    fn address(strkey: &str) -> Address {
+        parse_address(strkey).unwrap_or_else(|_| panic!("{strkey} parses"))
+    }
+
+    fn unsigned(kind: CredentialKind) -> sorocharge_signer::UnsignedEntry {
+        let params = sorocharge_signer::ChargeParams {
+            asset_contract: address(ASSET),
+            amount: 10_000_000,
+            payer: address(PAYER),
+            recipient: address(RECIPIENT),
+            valid_until_ledger: 1_000,
+        };
+        sorocharge_signer::build_charge_entry(&params, kind).expect("entry builds")
+    }
+
+    /// Pass one, as `sign_entry` runs it.
+    fn capture(entry: &sorocharge_signer::UnsignedEntry, passphrase: &str) -> Vec<u8> {
+        let capture = CapturePreimage {
+            address: address(PAYER),
+            preimage: Mutex::new(None),
+        };
+        sorocharge_signer::sign_entry(entry.clone(), &capture, passphrase).expect("pass one");
+        capture
+            .preimage
+            .into_inner()
+            .expect("lock not poisoned")
+            .expect("core requested a signature")
+    }
+
+    fn fixed(preimage: Vec<u8>, signature: [u8; 64]) -> FixedSignature {
+        FixedSignature {
+            address: address(PAYER),
+            preimage,
+            signature,
+        }
+    }
+
+    fn signing_failed_reason(result: Result<[u8; 64], SorochargeError>) -> String {
+        match result {
+            Err(SorochargeError::SigningFailed { reason }) => reason,
+            other => panic!("expected SigningFailed, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn fixed_signature_returns_the_signature_for_the_captured_preimage() {
+        let signer = fixed(vec![1, 2, 3], [9; 64]);
+        assert_eq!(
+            signer.sign_preimage(&[1, 2, 3]).expect("same bytes"),
+            [9; 64]
+        );
+        assert_eq!(signer.address(), address(PAYER));
+    }
+
+    #[test]
+    fn fixed_signature_refuses_any_other_preimage() {
+        let signer = fixed(vec![1, 2, 3], [9; 64]);
+        for other in [&[1, 2, 4][..], &[1, 2][..], &[1, 2, 3, 0][..], &[][..]] {
+            let reason = signing_failed_reason(signer.sign_preimage(other));
+            assert_eq!(
+                reason, "signing preimage changed between passes",
+                "{other:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn capture_records_the_preimage_and_returns_a_placeholder() {
+        let capture = CapturePreimage {
+            address: address(PAYER),
+            preimage: Mutex::new(None),
+        };
+        assert_eq!(capture.sign_preimage(&[7; 32]).expect("captured"), [0; 64]);
+        assert_eq!(
+            capture.preimage.into_inner().expect("not poisoned"),
+            Some(vec![7; 32])
+        );
+    }
+
+    #[test]
+    fn core_derives_the_same_preimage_on_both_passes() {
+        // The two-pass design is only sound if core's signing payload is a
+        // pure function of the entry and the passphrase.
+        for kind in [
+            CredentialKind::Legacy,
+            CredentialKind::AddressV2,
+            CredentialKind::Delegated {
+                signers: vec![address(RECIPIENT)],
+            },
+        ] {
+            let entry = unsigned(kind);
+            let first = capture(&entry, TESTNET);
+            assert_eq!(first.len(), 32, "the preimage is a SHA-256 hash");
+            assert_eq!(capture(&entry, TESTNET), first);
+        }
+    }
+
+    #[test]
+    fn the_preimage_is_bound_to_the_network_passphrase() {
+        let entry = unsigned(CredentialKind::AddressV2);
+        assert_ne!(capture(&entry, TESTNET), capture(&entry, PUBNET));
+    }
+
+    #[test]
+    fn pass_two_fails_closed_when_the_payload_differs_from_pass_one() {
+        // A signature made for the testnet preimage must not be attached to
+        // an entry core is signing for pubnet.
+        let entry = unsigned(CredentialKind::AddressV2);
+        let testnet_preimage = capture(&entry, TESTNET);
+        let result =
+            sorocharge_signer::sign_entry(entry, &fixed(testnet_preimage, [9; 64]), PUBNET);
+        match result {
+            Err(SorochargeError::SigningFailed { reason }) => {
+                assert_eq!(reason, "signing preimage changed between passes");
+            }
+            Err(other) => panic!("expected SigningFailed, got {other:?}"),
+            Ok(_) => panic!("a signature over other bytes was attached"),
+        }
+    }
+
+    #[test]
+    fn pass_two_attaches_the_signature_when_the_payload_matches() {
+        let entry = unsigned(CredentialKind::AddressV2);
+        let preimage = capture(&entry, TESTNET);
+        let signed = sorocharge_signer::sign_entry(entry, &fixed(preimage, [9; 64]), TESTNET)
+            .expect("pass two");
+        let xdr = xdr_base64(signed.as_xdr()).expect("encodes");
+        let decoded =
+            SorobanAuthorizationEntry::from_xdr_base64(&xdr, Limits::none()).expect("decodes");
+        assert_eq!(&decoded, signed.as_xdr());
+    }
+}
