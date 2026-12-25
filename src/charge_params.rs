@@ -285,7 +285,8 @@ mod tests {
             format!(" {ACCOUNT}"),
             format!("{ACCOUNT} "),
             ACCOUNT[..ACCOUNT.len() - 1].to_string(),
-            // A secret seed is never an address.
+            // An S-prefixed (seed-style) string. Not a valid seed: changing the
+            // version letter breaks the checksum, so this is a malformed strkey.
             "SA2LJWIEGFLMW3OPBPVQUKKJW5KZZFANFPFW3PUMKOU3GATY4OTUMEE4".to_string(),
         ] {
             let failure = parse_address(&input).expect_err(&input);
