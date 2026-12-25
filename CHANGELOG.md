@@ -80,8 +80,10 @@ binding against core's own golden vectors.
   `src/charge_params.rs` (amount, ledger, address parsing and the
   `ChargeParams` constructor) and the error mapping in `src/errors.rs`
   (every core variant to its own class, messages, `guard()` on every panic
-  payload type, and a cross-check against the classes in `php/src/`).
-  `composer test` runs them before PHPUnit, so CI does too. Closes #24.
+  payload type, and a cross-check against the classes in `php/src/`), and
+  the two-pass signing bridge in `src/signer.rs` (pass two fails closed on
+  a changed preimage, which no PHP test can reach). `composer test` runs
+  them before PHPUnit, so CI does too. Closes #24.
 
 ## [0.2.1] — 2026-11-04
 
