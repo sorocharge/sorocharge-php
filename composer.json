@@ -51,7 +51,7 @@
     "scripts-descriptions": {
         "build": "Build the release extension into target/release/",
         "test": "Build the extension with test hooks and run the PHPUnit suite against it",
-        "stan": "Analyse the shipped PHP package surface with PHPStan at level max",
+        "stan": "Analyse the shipped PHP package surface and the test suite with PHPStan at level max",
         "core:check": "Fail if the binding or its fixtures are out of step with the pinned sorocharge-core",
         "core:sync": "Copy the pinned sorocharge-core's golden vectors into tests/fixtures/"
     }

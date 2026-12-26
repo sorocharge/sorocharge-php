@@ -29,7 +29,7 @@ final class CoreConformanceTest extends TestCase
     /**
      * Every unsigned fixture, with the credential kind it was generated for.
      *
-     * @return array<string, array{string, string}>
+     * @return array<string, array{string, 'legacy'|'v2'|'delegated'}>
      */
     public static function unsignedFixtures(): array
     {
@@ -47,7 +47,7 @@ final class CoreConformanceTest extends TestCase
     /**
      * Every fixture signed by the reference SDK's own `authorizeEntry`.
      *
-     * @return array<string, array{string, string}>
+     * @return array<string, array{string, 'legacy'|'v2'|'delegated'}>
      */
     public static function signedFixtures(): array
     {
@@ -63,6 +63,8 @@ final class CoreConformanceTest extends TestCase
      * nonce is random per build and cannot be chosen from PHP, so the test
      * requires that the two encodings are the same length and differ at most
      * in one 8-byte window that holds the fixture's nonce, big-endian.
+     *
+     * @param 'legacy'|'v2'|'delegated' $kind
      */
     #[DataProvider('unsignedFixtures')]
     public function testBuildMatchesTheReferenceSdkExceptTheNonce(string $name, string $kind): void
@@ -71,14 +73,14 @@ final class CoreConformanceTest extends TestCase
         $entry = Sorocharge::buildChargeEntry(
             Fixtures::params($fixture),
             $kind,
-            $fixture['delegate_signers'] ?? [],
+            $fixture->delegateSigners(),
         );
 
-        $expected = self::decode($fixture['unsigned_entry_xdr_base64']);
+        $expected = self::decode($fixture->unsignedEntryXdr());
         $actual = self::decode($entry->toXdr());
         self::assertSame(strlen($expected), strlen($actual), 'encodings differ in length');
 
-        $nonce = self::nonceBytes($fixture['nonce']);
+        $nonce = self::nonceBytes($fixture->nonce());
         $matched = false;
         for ($at = strpos($expected, $nonce); $at !== false; $at = strpos($expected, $nonce, $at + 1)) {
             if (substr_replace($actual, $nonce, $at, 8) === $expected) {
@@ -91,7 +93,7 @@ final class CoreConformanceTest extends TestCase
             "the PHP-built entry differs from the reference SDK's beyond the nonce\n"
             . 'expected ' . bin2hex($expected) . "\nactual   " . bin2hex($actual),
         );
-        self::assertSame($fixture['valid_until_ledger'], $entry->signatureExpirationLedger());
+        self::assertSame($fixture->validUntilLedger(), $entry->signatureExpirationLedger());
     }
 
     /**
@@ -103,22 +105,22 @@ final class CoreConformanceTest extends TestCase
     public function testReferenceSdkSignatureVerifies(string $name, string $kind): void
     {
         $fixture = Fixtures::load($name);
-        $entry = SignedEntry::fromXdr($fixture['signed_entry_xdr_base64']);
-        self::assertSame($fixture['signed_entry_xdr_base64'], $entry->toXdr());
-        self::assertSame($fixture['valid_until_ledger'], $entry->signatureExpirationLedger());
+        $entry = SignedEntry::fromXdr($fixture->signedEntryXdr());
+        self::assertSame($fixture->signedEntryXdr(), $entry->toXdr());
+        self::assertSame($fixture->validUntilLedger(), $entry->signatureExpirationLedger());
 
         $verified = Sorocharge::verifyEntry(
             $entry,
             Fixtures::params($fixture),
-            $fixture['valid_until_ledger'] - 1,
-            $fixture['network_passphrase'],
+            $fixture->validUntilLedger() - 1,
+            $fixture->networkPassphrase(),
         );
 
-        self::assertSame($fixture['payer'], $verified->payer);
-        self::assertSame((int) $fixture['nonce'], $verified->nonce);
-        self::assertSame($fixture['valid_until_ledger'], $verified->signatureExpirationLedger);
+        self::assertSame($fixture->payer(), $verified->payer);
+        self::assertSame((int) $fixture->nonce(), $verified->nonce);
+        self::assertSame($fixture->validUntilLedger(), $verified->signatureExpirationLedger);
         self::assertSame($kind, $verified->credentialKind);
-        $delegates = $fixture['delegate_signers'] ?? [];
+        $delegates = $fixture->delegateSigners();
         sort($delegates);
         $reported = $verified->delegates;
         sort($reported);
@@ -133,9 +135,9 @@ final class CoreConformanceTest extends TestCase
         self::assertNotSame('', $kind);
         $this->expectException(InvalidSignatureException::class);
         Sorocharge::verifyEntry(
-            SignedEntry::fromXdr($fixture['signed_entry_xdr_base64']),
+            SignedEntry::fromXdr($fixture->signedEntryXdr()),
             Fixtures::params($fixture),
-            $fixture['valid_until_ledger'] - 1,
+            $fixture->validUntilLedger() - 1,
             Sorocharge::PUBNET_PASSPHRASE,
         );
     }
@@ -147,22 +149,22 @@ final class CoreConformanceTest extends TestCase
     public function testReferenceDelegatedSignatureMeetsItsThreshold(): void
     {
         $fixture = Fixtures::load('delegated_transfer_signed');
-        $entry = SignedEntry::fromXdr($fixture['signed_entry_xdr_base64']);
+        $entry = SignedEntry::fromXdr($fixture->signedEntryXdr());
         $params = Fixtures::params($fixture);
-        $ledger = $fixture['valid_until_ledger'] - 1;
-        $weights = array_fill_keys($fixture['delegate_signers'], 1);
+        $ledger = $fixture->validUntilLedger() - 1;
+        $weights = array_fill_keys($fixture->delegateSigners(), 1);
 
-        Sorocharge::verifyDelegatedThreshold($entry, $params, $ledger, $fixture['network_passphrase'], $weights, 2);
+        Sorocharge::verifyDelegatedThreshold($entry, $params, $ledger, $fixture->networkPassphrase(), $weights, 2);
 
         $this->expectException(InvalidSignatureException::class);
-        Sorocharge::verifyDelegatedThreshold($entry, $params, $ledger, $fixture['network_passphrase'], $weights, 3);
+        Sorocharge::verifyDelegatedThreshold($entry, $params, $ledger, $fixture->networkPassphrase(), $weights, 3);
     }
 
     /** A real testnet SAC transfer's events describe exactly the expected charge. */
     public function testRecordedTransferEventsPass(): void
     {
         $fixture = Fixtures::load('sac_native_transfer_events');
-        Sorocharge::verifyTransferEffects($fixture['diagnostic_events_xdr_base64'], self::effectsParams($fixture));
+        Sorocharge::verifyTransferEffects($fixture->diagnosticEvents(), self::effectsParams($fixture));
         $this->addToAssertionCount(1);
     }
 
@@ -186,30 +188,28 @@ final class CoreConformanceTest extends TestCase
     public function testRecordedIssuerEventsPassAsTheExpectedCharge(string $name, string $party): void
     {
         $fixture = Fixtures::load($name);
-        self::assertArrayHasKey($party, $fixture);
-        Sorocharge::verifyTransferEffects($fixture['diagnostic_events_xdr_base64'], self::effectsParams($fixture));
+        self::assertTrue($fixture->has($party));
+        Sorocharge::verifyTransferEffects($fixture->diagnosticEvents(), self::effectsParams($fixture));
         $this->addToAssertionCount(1);
     }
 
     #[DataProvider('issuerEventFixtures')]
     public function testRecordedIssuerEventsFailForAnotherParty(string $name, string $party): void
     {
-        $fixture = Fixtures::load($name);
-        $fixture[$party] = self::SOMEONE_ELSE;
+        $fixture = Fixtures::load($name)->with($party, self::SOMEONE_ELSE);
         $this->expectException(UnexpectedBalanceChangeException::class);
-        Sorocharge::verifyTransferEffects($fixture['diagnostic_events_xdr_base64'], self::effectsParams($fixture));
+        Sorocharge::verifyTransferEffects($fixture->diagnosticEvents(), self::effectsParams($fixture));
     }
 
-    /** @param array<string, mixed> $fixture */
-    private static function effectsParams(array $fixture): ChargeParams
+    private static function effectsParams(Fixture $fixture): ChargeParams
     {
         // Event fixtures carry no expiry; verifyTransferEffects ignores it.
         return new ChargeParams(
-            $fixture['asset_contract'],
-            $fixture['amount'],
-            $fixture['payer'],
-            $fixture['recipient'],
-            $fixture['ledger'] ?? 1,
+            $fixture->assetContract(),
+            $fixture->amount(),
+            $fixture->payer(),
+            $fixture->recipient(),
+            $fixture->has('ledger') ? $fixture->int('ledger') : 1,
         );
     }
 

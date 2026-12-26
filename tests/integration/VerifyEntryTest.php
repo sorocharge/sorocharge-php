@@ -28,8 +28,7 @@ final class VerifyEntryTest extends TestCase
 {
     private const OTHER_CONTRACT = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
 
-    /** @var array<string, mixed> */
-    private array $fixture;
+    private Fixture $fixture;
 
     protected function setUp(): void
     {
@@ -38,24 +37,32 @@ final class VerifyEntryTest extends TestCase
 
     private function entry(?string $xdr = null): SignedEntry
     {
-        return SignedEntry::fromXdr($xdr ?? $this->fixture['signed_entry_xdr_base64']);
+        return SignedEntry::fromXdr($xdr ?? $this->fixture->signedEntryXdr());
     }
 
-    /** @param array<string, mixed> $overrides */
+    /** @param array<string, string|int> $overrides */
     private function expected(array $overrides = []): ChargeParams
     {
-        return Fixtures::params(array_merge($this->fixture, $overrides));
+        $fixture = $this->fixture;
+        foreach ($overrides as $key => $value) {
+            $fixture = $fixture->with($key, $value);
+        }
+        return Fixtures::params($fixture);
     }
 
     private function verify(SignedEntry $entry, ChargeParams $expected, int $currentLedger = 1000, ?string $passphrase = null): void
     {
-        Sorocharge::verifyEntry($entry, $expected, $currentLedger, $passphrase ?? $this->fixture['network_passphrase']);
+        Sorocharge::verifyEntry($entry, $expected, $currentLedger, $passphrase ?? $this->fixture->networkPassphrase());
     }
 
-    /** Applies $edit to the raw XDR bytes of the golden signed entry. */
+    /**
+     * Applies $edit to the raw XDR bytes of the golden signed entry.
+     *
+     * @param callable(string): string $edit
+     */
     private function tampered(callable $edit): SignedEntry
     {
-        $bytes = base64_decode($this->fixture['signed_entry_xdr_base64'], true);
+        $bytes = Fixtures::decode($this->fixture->signedEntryXdr());
         $edited = $edit($bytes);
         self::assertNotSame($bytes, $edited, 'tamper had no effect');
         return $this->entry(base64_encode($edited));
@@ -69,7 +76,7 @@ final class VerifyEntryTest extends TestCase
 
     public function testFromXdrRoundTripsExactly(): void
     {
-        self::assertSame($this->fixture['signed_entry_xdr_base64'], $this->entry()->toXdr());
+        self::assertSame($this->fixture->signedEntryXdr(), $this->entry()->toXdr());
     }
 
     public function testFromXdrRejectsGarbage(): void
@@ -81,7 +88,7 @@ final class VerifyEntryTest extends TestCase
     public function testExpiredAtTheExpiryLedger(): void
     {
         $this->expectException(ExpiredEntryException::class);
-        $this->verify($this->entry(), $this->expected(), $this->fixture['valid_until_ledger']);
+        $this->verify($this->entry(), $this->expected(), $this->fixture->validUntilLedger());
     }
 
     /**
@@ -132,8 +139,8 @@ final class VerifyEntryTest extends TestCase
         return Sorocharge::signEntry(
             $unsigned,
             Fixtures::signer(0x11),
-            $this->fixture['payer'],
-            $this->fixture['network_passphrase'],
+            $this->fixture->payer(),
+            $this->fixture->networkPassphrase(),
         );
     }
 
@@ -153,7 +160,7 @@ final class VerifyEntryTest extends TestCase
     public function testRejectsPayerMismatch(): void
     {
         $this->expectException(PayerMismatchException::class);
-        $this->verify($this->entry(), $this->expected(['payer' => $this->fixture['recipient']]));
+        $this->verify($this->entry(), $this->expected(['payer' => $this->fixture->recipient()]));
     }
 
     public function testRejectsAmountMismatchByOneBaseUnit(): void
@@ -165,12 +172,12 @@ final class VerifyEntryTest extends TestCase
     public function testRejectsRecipientMismatch(): void
     {
         $this->expectException(RecipientMismatchException::class);
-        $this->verify($this->entry(), $this->expected(['recipient' => $this->fixture['payer']]));
+        $this->verify($this->entry(), $this->expected(['recipient' => $this->fixture->payer()]));
     }
 
     public function testRejectsTamperedSignature(): void
     {
-        $signature = base64_decode($this->fixture['signed_entry_xdr_base64'], true);
+        $signature = base64_decode($this->fixture->signedEntryXdr(), true);
         $entry = $this->tampered(static function (string $b): string {
             // First byte of the 64-byte signature value, after its "signature" map key.
             $at = strpos($b, 'signature') + strlen("signature\0\0\0") + 8;
@@ -211,7 +218,7 @@ final class VerifyEntryTest extends TestCase
     {
         $fixture = Fixtures::load('delegated_transfer');
         $params = Fixtures::params($fixture);
-        $unsigned = Sorocharge::buildChargeEntry($params, 'delegated', $fixture['delegate_signers']);
+        $unsigned = Sorocharge::buildChargeEntry($params, 'delegated', $fixture->delegateSigners());
         $signed = Sorocharge::signEntry(
             $unsigned,
             Fixtures::signer(0x44),
@@ -222,12 +229,14 @@ final class VerifyEntryTest extends TestCase
         $verified = Sorocharge::verifyEntry($signed, $params, 1000, Sorocharge::TESTNET_PASSPHRASE);
 
         self::assertInstanceOf(VerifiedCharge::class, $verified);
-        self::assertSame($fixture['payer'], $verified->payer);
+        self::assertSame($fixture->payer(), $verified->payer);
         self::assertSame('delegated', $verified->credentialKind);
-        self::assertSame($fixture['valid_until_ledger'], $verified->signatureExpirationLedger);
-        self::assertEqualsCanonicalizing($fixture['delegate_signers'], $verified->delegates);
+        self::assertSame($fixture->validUntilLedger(), $verified->signatureExpirationLedger);
+        self::assertEqualsCanonicalizing($fixture->delegateSigners(), $verified->delegates);
         // The nonce is random per build, and is the one bound into the entry.
         self::assertSame($unsigned->signatureExpirationLedger(), $verified->signatureExpirationLedger);
+        // The stub declares an int; this checks the extension really returns one.
+        // @phpstan-ignore staticMethod.alreadyNarrowedType
         self::assertIsInt($verified->nonce);
     }
 
@@ -241,7 +250,7 @@ final class VerifyEntryTest extends TestCase
             $signed = Sorocharge::signEntry(
                 Sorocharge::buildChargeEntry($params, 'v2'),
                 Fixtures::signer(0x11),
-                $fixture['payer'],
+                $fixture->payer(),
                 Sorocharge::TESTNET_PASSPHRASE,
             );
             $nonces[] = Sorocharge::verifyEntry($signed, $params, 1000, Sorocharge::TESTNET_PASSPHRASE)->nonce;
