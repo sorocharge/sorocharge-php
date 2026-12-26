@@ -32,6 +32,7 @@ final class VerifyDelegatedThresholdTest extends TestCase
         return Sorocharge::signEntry($unsigned, Fixtures::signer(0x44), self::DELEGATE_A, self::PASSPHRASE);
     }
 
+    /** @param array<string, int> $weights */
     private static function check(SignedEntry $entry, array $weights, int $threshold, int $ledger = 100): void
     {
         Sorocharge::verifyDelegatedThreshold($entry, self::params(), $ledger, self::PASSPHRASE, $weights, $threshold);
@@ -103,11 +104,20 @@ final class VerifyDelegatedThresholdTest extends TestCase
         ];
     }
 
+    /** @param array<mixed> $weights */
     #[DataProvider('badArguments')]
     public function testRejectsMalformedArgumentsBeforeCoreSeesThem(array $weights, int $threshold): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        self::check(self::signedByA(), $weights, $threshold);
+        Sorocharge::verifyDelegatedThreshold(
+            self::signedByA(),
+            self::params(),
+            100,
+            self::PASSPHRASE,
+            // @phpstan-ignore argument.type (malformed weight tables, on purpose, to prove they are refused)
+            $weights,
+            $threshold,
+        );
     }
 
     public function testRejectsAWeightKeyThatIsNotAnAddress(): void

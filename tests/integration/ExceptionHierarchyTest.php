@@ -37,6 +37,7 @@ final class ExceptionHierarchyTest extends TestCase
         return $cases;
     }
 
+    /** @param class-string<SorochargeException> $class */
     #[DataProvider('coreErrorVariants')]
     #[Group('needs-test-hooks')]
     public function testEachCoreErrorVariantThrowsItsOwnSubclass(string $variant, string $class): void
@@ -55,6 +56,9 @@ final class ExceptionHierarchyTest extends TestCase
 
     public function testSorochargeExceptionIsCatchableAsException(): void
     {
+        // PHPStan reads this from the source; the test checks the class the
+        // autoloader actually serves.
+        // @phpstan-ignore function.alreadyNarrowedType, staticMethod.alreadyNarrowedType
         self::assertTrue(is_subclass_of(SorochargeException::class, \Exception::class));
     }
 
@@ -62,6 +66,8 @@ final class ExceptionHierarchyTest extends TestCase
      * Callers construct these to simulate a failed verification in their own
      * tests or to rethrow; classes registered by a native extension can't be,
      * which is why the hierarchy is plain PHP.
+     *
+     * @param class-string<SorochargeException> $class
      */
     #[DataProvider('coreErrorVariants')]
     public function testExceptionsAreConstructibleFromPhp(string $variant, string $class): void

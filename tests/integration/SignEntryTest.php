@@ -22,25 +22,27 @@ final class SignEntryTest extends TestCase
 {
     private const PASSPHRASE = Sorocharge::TESTNET_PASSPHRASE;
 
+    /** @param 'legacy'|'v2'|'delegated' $kind */
     private static function unsigned(string $fixtureName, string $kind): UnsignedEntry
     {
         $fixture = Fixtures::load($fixtureName);
-        return Sorocharge::buildChargeEntry(Fixtures::params($fixture), $kind, $fixture['delegate_signers'] ?? []);
+        return Sorocharge::buildChargeEntry(Fixtures::params($fixture), $kind, $fixture->delegateSigners());
     }
 
-    /** @return array<string, array{string, string, int, string}> */
+    /** @return array<string, array{string, 'legacy'|'v2'|'delegated', int, string}> */
     public static function signableEntries(): array
     {
         $delegated = Fixtures::load('delegated_transfer');
         return [
-            'legacy, payer key' => ['legacy_transfer', 'legacy', 0x11, Fixtures::load('legacy_transfer')['payer']],
-            'v2, payer key' => ['address_v2_transfer', 'v2', 0x11, Fixtures::load('address_v2_transfer')['payer']],
+            'legacy, payer key' => ['legacy_transfer', 'legacy', 0x11, Fixtures::load('legacy_transfer')->payer()],
+            'v2, payer key' => ['address_v2_transfer', 'v2', 0x11, Fixtures::load('address_v2_transfer')->payer()],
             // The fixture lists delegates sorted by address: seed 0x55 first, 0x44 second.
-            'delegated, first delegate' => ['delegated_transfer', 'delegated', 0x55, $delegated['delegate_signers'][0]],
-            'delegated, second delegate' => ['delegated_transfer', 'delegated', 0x44, $delegated['delegate_signers'][1]],
+            'delegated, first delegate' => ['delegated_transfer', 'delegated', 0x55, $delegated->delegateSigners()[0]],
+            'delegated, second delegate' => ['delegated_transfer', 'delegated', 0x44, $delegated->delegateSigners()[1]],
         ];
     }
 
+    /** @param 'legacy'|'v2'|'delegated' $kind */
     #[DataProvider('signableEntries')]
     public function testSignatureRoundTripsThroughVerifyEntry(string $fixtureName, string $kind, int $seed, string $address): void
     {
@@ -71,7 +73,7 @@ final class SignEntryTest extends TestCase
     public function testSignatureIsBoundToTheNetwork(): void
     {
         $fixture = Fixtures::load('legacy_transfer');
-        $signed = Sorocharge::signEntry(self::unsigned('legacy_transfer', 'legacy'), Fixtures::signer(0x11), $fixture['payer'], self::PASSPHRASE);
+        $signed = Sorocharge::signEntry(self::unsigned('legacy_transfer', 'legacy'), Fixtures::signer(0x11), $fixture->payer(), self::PASSPHRASE);
 
         $this->expectException(InvalidSignatureException::class);
         Sorocharge::verifyEntry($signed, Fixtures::params($fixture), 1000, Sorocharge::PUBNET_PASSPHRASE);
@@ -81,7 +83,7 @@ final class SignEntryTest extends TestCase
     {
         $fixture = Fixtures::load('legacy_transfer');
         // Signed by the recipient's key (0x22) but claiming the payer's address.
-        $signed = Sorocharge::signEntry(self::unsigned('legacy_transfer', 'legacy'), Fixtures::signer(0x22), $fixture['payer'], self::PASSPHRASE);
+        $signed = Sorocharge::signEntry(self::unsigned('legacy_transfer', 'legacy'), Fixtures::signer(0x22), $fixture->payer(), self::PASSPHRASE);
 
         $this->expectException(InvalidSignatureException::class);
         Sorocharge::verifyEntry($signed, Fixtures::params($fixture), 1000, self::PASSPHRASE);
@@ -94,7 +96,7 @@ final class SignEntryTest extends TestCase
             Sorocharge::signEntry(
                 self::unsigned('legacy_transfer', 'legacy'),
                 static fn (string $p): string => throw $original,
-                Fixtures::load('legacy_transfer')['payer'],
+                Fixtures::load('legacy_transfer')->payer(),
                 self::PASSPHRASE,
             );
             self::fail('signEntry returned despite the closure throwing');
@@ -121,8 +123,9 @@ final class SignEntryTest extends TestCase
         $this->expectException(SigningFailedException::class);
         Sorocharge::signEntry(
             self::unsigned('legacy_transfer', 'legacy'),
+            // @phpstan-ignore argument.type (a closure returning the wrong type, on purpose)
             static fn (string $p): mixed => $returned,
-            Fixtures::load('legacy_transfer')['payer'],
+            Fixtures::load('legacy_transfer')->payer(),
             self::PASSPHRASE,
         );
     }
@@ -133,7 +136,7 @@ final class SignEntryTest extends TestCase
         $signed = Sorocharge::signEntry(
             self::unsigned('delegated_transfer', 'delegated'),
             Fixtures::signer(0x44),
-            $fixture['delegate_signers'][0],
+            $fixture->delegateSigners()[0],
             self::PASSPHRASE,
         );
 
@@ -147,7 +150,7 @@ final class SignEntryTest extends TestCase
         Sorocharge::signEntry(
             self::unsigned('legacy_transfer', 'legacy'),
             Fixtures::signer(0x22),
-            Fixtures::load('legacy_transfer')['recipient'],
+            Fixtures::load('legacy_transfer')->recipient(),
             self::PASSPHRASE,
         );
     }
@@ -160,7 +163,7 @@ final class SignEntryTest extends TestCase
         Sorocharge::signEntry(
             self::unsigned('legacy_transfer', 'legacy'),
             Fixtures::signer(0x11),
-            Fixtures::load('legacy_transfer')['asset_contract'],
+            Fixtures::load('legacy_transfer')->assetContract(),
             self::PASSPHRASE,
         );
     }
@@ -171,7 +174,7 @@ final class SignEntryTest extends TestCase
         Sorocharge::signEntry(
             self::unsigned('legacy_transfer', 'legacy'),
             Fixtures::signer(0x11),
-            Fixtures::load('legacy_transfer')['payer'],
+            Fixtures::load('legacy_transfer')->payer(),
             '',
         );
     }
@@ -190,7 +193,7 @@ final class SignEntryTest extends TestCase
             $entry = \Sorocharge\Sorocharge::buildChargeEntry(\Sorocharge\Tests\Fixtures::params($f), 'legacy');
             register_shutdown_function(static function (): void { echo "shutdown-ran\n"; });
             try {
-                \Sorocharge\Sorocharge::signEntry($entry, static fn (string $p): string => str_repeat('x', 256 * 1024 * 1024), $f['payer'], 'Test SDF Network ; September 2015');
+                \Sorocharge\Sorocharge::signEntry($entry, static fn (string $p): string => str_repeat('x', 256 * 1024 * 1024), $f->payer(), 'Test SDF Network ; September 2015');
             } catch (\Throwable $e) {
                 echo "caught\n";
             }

@@ -26,8 +26,7 @@ final class VerifyTransferEffectsTest extends TestCase
     private const OTHER_ADDRESS = 'GD32WF7OTRHK7UX35EYPYEMYYYVXQCT2HSRDPYG6FMQPGRUJ66MDMQR4';
     private const OTHER_CONTRACT = 'CAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGGJH';
 
-    /** @var array<string, mixed> */
-    private array $fixture;
+    private Fixture $fixture;
 
     protected function setUp(): void
     {
@@ -37,7 +36,7 @@ final class VerifyTransferEffectsTest extends TestCase
     /** @return list<string> */
     private function events(): array
     {
-        return $this->fixture['diagnostic_events_xdr_base64'];
+        return $this->fixture->diagnosticEvents();
     }
 
     /**
@@ -48,12 +47,15 @@ final class VerifyTransferEffectsTest extends TestCase
      */
     private function expected(array $overrides = []): ChargeParams
     {
-        $f = array_merge($this->fixture, $overrides);
+        $f = $this->fixture;
+        foreach ($overrides as $key => $value) {
+            $f = $f->with($key, $value);
+        }
         return new ChargeParams(
-            $f['asset_contract'],
-            $f['amount'],
-            $f['payer'],
-            $f['recipient'],
+            $f->assetContract(),
+            $f->amount(),
+            $f->payer(),
+            $f->recipient(),
             1,
         );
     }
@@ -75,7 +77,7 @@ final class VerifyTransferEffectsTest extends TestCase
         $this->expectException(UnexpectedBalanceChangeException::class);
         Sorocharge::verifyTransferEffects(
             $this->events(),
-            $this->expected(['recipient' => $this->fixture['payer']]),
+            $this->expected(['recipient' => $this->fixture->payer()]),
         );
     }
 
@@ -129,7 +131,7 @@ final class VerifyTransferEffectsTest extends TestCase
     public function testRejectsANonStringEvent(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        /** @phpstan-ignore-next-line deliberately the wrong element type */
+        // @phpstan-ignore argument.type (deliberately the wrong element type)
         Sorocharge::verifyTransferEffects([42], $this->expected());
     }
 
@@ -145,6 +147,7 @@ final class VerifyTransferEffectsTest extends TestCase
             $keyed["event$i"] = $event;
         }
 
+        // @phpstan-ignore argument.type (deliberately not a list: the keys must be ignored)
         Sorocharge::verifyTransferEffects($keyed, $this->expected());
         $this->addToAssertionCount(1);
     }

@@ -110,6 +110,7 @@ final class ChargeParamsTest extends TestCase
     {
         $params = new ChargeParams(self::ASSET, '1', self::PAYER, self::RECIPIENT, 1);
         try {
+            // @phpstan-ignore property.readOnlyAssignOutOfClass (the write must fail at runtime; that is the test)
             $params->amount = '2';
             self::fail('writing a ChargeParams property did not throw');
         } catch (\Throwable) {
