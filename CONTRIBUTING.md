@@ -87,12 +87,18 @@ Branch protection requires five checks on every pull request: `malware-scan`,
 approval of the latest commit and then merges. [docs/merge-gate.md](docs/merge-gate.md)
 says how approval works.
 
-`composer stan` covers `php/src` only — the shipped package surface — at
-PHPStan's strictest level, and must stay at zero errors. The suite and the
-examples are out of its scope on purpose: the tests pass wrong types
-deliberately to prove the library rejects them, and the Laravel example
-references Illuminate classes that are not dev dependencies. See the comments
-in `phpstan.neon.dist`.
+`composer stan` covers `php/src` — the shipped package surface — and
+`tests/integration`, at PHPStan's strictest level, and must stay at zero
+errors. Read golden vectors through `Fixtures::load()`, which returns a typed
+`Fixture` (`->payer()`, `->amount()`, `->delegateSigners()`, `->with()` for an
+override), never by decoding the JSON yourself. Where a test passes a wrong
+type on purpose to prove the library rejects it, put
+`// @phpstan-ignore <identifier> (why)` on that one line; never lower the
+level or add a baseline. If you add a test hook in `src/test_hooks.rs`,
+declare it in `tests/stubs/test-hooks.stub.php`; `StubsTest` checks the two
+agree. `examples/` stays out of scope: the Laravel example references
+Illuminate classes that are not dev dependencies. See the comments in
+`phpstan.neon.dist`.
 
 ## Tests are not optional
 

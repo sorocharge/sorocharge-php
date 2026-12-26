@@ -1,21 +1,25 @@
 parameters:
     level: max
 
-    # Only the shipped Composer package surface. That is what a consumer's own
-    # static analysis will see, so it is held to the strictest level and kept
-    # at zero errors.
+    # The shipped Composer package surface, and the integration suite. php/src
+    # is what a consumer's own static analysis sees; the suite is analysed so
+    # a test that passes the wrong fixture field, or the wrong type, is caught
+    # here rather than passing by accident. Both are held to the strictest
+    # level and kept at zero errors.
     #
-    # tests/integration and examples/ are deliberately out:
-    #   - the suite passes wrong types on purpose (a non-string event, a
-    #     malformed amount) to prove the library rejects them, so "correct"
-    #     test code here is code PHPStan must object to;
-    #   - examples/laravel-middleware.php references Illuminate classes and
-    #     Laravel's global helpers, which are not dev dependencies and should
-    #     not become ones just to satisfy an analyser.
-    # Including them at a weaker level would report a passing gate without
-    # checking anything that matters.
+    # The suite reads golden vectors through Sorocharge\Tests\Fixture, whose
+    # accessors are typed and check the JSON as they read it. Where a test
+    # passes a wrong type on purpose (a non-string event, an unknown
+    # credential kind) to prove the library rejects it, that one line carries
+    # a `@phpstan-ignore <identifier> (reason)` naming the single error it
+    # expects. The level is never lowered and there is no baseline.
+    #
+    # examples/ stays out: examples/laravel-middleware.php references
+    # Illuminate classes and Laravel's global helpers, which are not dev
+    # dependencies and should not become ones just to satisfy an analyser.
     paths:
         - php/src
+        - tests/integration
 
     # ChargeParams, UnsignedEntry, SignedEntry and the Sorocharge\Native\*
     # functions are defined by the compiled extension, so they are not on
@@ -23,5 +27,9 @@ parameters:
     # extension, and it makes the stub file load-bearing in both directions:
     # if it drifts from the extension, StubsTest fails; if it drifts from the
     # PHP layer, this fails.
+    #
+    # tests/stubs/test-hooks.stub.php does the same for the Sorocharge\Internal\*
+    # functions only a `test-hooks` build has; StubsTest checks it too.
     scanFiles:
         - php/stubs/sorocharge.stub.php
+        - tests/stubs/test-hooks.stub.php

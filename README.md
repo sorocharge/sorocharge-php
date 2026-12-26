@@ -283,7 +283,7 @@ exactly as it would anywhere else.
 ```sh
 composer install --ignore-platform-req=ext-sorocharge   # the extension isn't built yet
 composer test    # builds with test hooks, runs PHPUnit against that build
-composer stan    # PHPStan, level max, on the shipped php/src surface
+composer stan    # PHPStan, level max, on php/src and the test suite
 ```
 
 The suite runs against the real compiled extension. It includes every

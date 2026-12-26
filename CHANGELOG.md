@@ -73,6 +73,13 @@ binding against core's own golden vectors.
 - An error variant added in a later core surfaces as the base
   `SorochargeException` instead of failing to compile; the CI check above
   catches it first.
+- `composer stan` now analyses `tests/integration` as well as `php/src`, at
+  level max. Golden vectors are read through a typed `Fixture` whose
+  accessors check the JSON as they read it, so a test that passes the wrong
+  fixture field is caught by the analyser, and a fixture whose shape changes
+  fails loudly instead of reaching the extension as the wrong type. Each
+  deliberate wrong-type call carries a single-identifier
+  `@phpstan-ignore` with its reason. Closes #10. No change to the package.
 
 ## [0.2.1] — 2026-11-04
 
