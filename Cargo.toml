@@ -13,7 +13,7 @@ name = "sorocharge"
 crate-type = ["cdylib"]
 
 [dependencies]
-ext-php-rs = { version = "=0.16.0" }
+ext-php-rs = { version = "=0.16.5" }
 # Pinned to an exact core commit. TEMPORARY: sorocharge-core's workspace is at
 # 0.2.0 but has no v0.2.0 tag yet. Swap `rev` for `tag = "v0.2.0"` once that
 # tag exists, and never cut a release of this package before then (CLAUDE.md §3).

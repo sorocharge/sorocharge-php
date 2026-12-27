@@ -73,6 +73,11 @@ binding against core's own golden vectors.
 - An error variant added in a later core surfaces as the base
   `SorochargeException` instead of failing to compile; the CI check above
   catches it first.
+- `ext-php-rs` 0.16.0 to 0.16.5, the latest patch of the 0.16 line. It
+  brings upstream fixes to array-key coercion of non-canonical numeric
+  strings (0.16.1) and to argument type checks, which upstream now reports
+  as a `TypeError` (0.16.3). The extension's PHP surface is unchanged, which
+  `StubsTest` checks, and the full suite passes unmodified.
 
 ## [0.2.1] — 2026-11-04
 
