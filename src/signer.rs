@@ -12,7 +12,7 @@ use ext_php_rs::zend::{bailout, try_catch, CatchError};
 use sorocharge_signer::{Address, CredentialKind, Signer, SorochargeError};
 use stellar_xdr::{Limits, ReadXdr, SorobanAuthorizationEntry, WriteXdr};
 
-use crate::charge_params::{parse_address, ChargeParams};
+use crate::charge_params::{parse_address, parse_payment_address, ChargeParams};
 use crate::errors::{guard, internal_error, invalid_argument, to_php, BindResult, Failure};
 
 /// A charge authorization entry built by `Sorocharge::buildChargeEntry`, not
@@ -89,7 +89,7 @@ pub fn build_charge_entry(
                                     "delegates must contain only address strings",
                                 ))
                             },
-                            parse_address,
+                            parse_payment_address,
                         )
                     })
                     .collect::<BindResult<_>>()?,

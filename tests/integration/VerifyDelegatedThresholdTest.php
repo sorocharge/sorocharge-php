@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sorocharge\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Sorocharge\ChargeParams;
 use Sorocharge\ExpiredEntryException;
@@ -114,5 +115,13 @@ final class VerifyDelegatedThresholdTest extends TestCase
     {
         $this->expectException(InvalidAddressException::class);
         self::check(self::signedByA(), ['not-an-address' => 1], 1);
+    }
+
+    #[DataProviderExternal(ChargeParamsTest::class, 'nonPaymentAddresses')]
+    public function testRejectsAWeightKeyThatIsNotAPaymentAddress(string $address): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        $this->expectExceptionMessage($address);
+        self::check(self::signedByA(), [$address => 1], 1);
     }
 }

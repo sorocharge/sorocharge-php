@@ -31,12 +31,14 @@ impl ChargeParams {
     ///     A string, never an `int`, because base-unit amounts can exceed
     ///     PHP's 64-bit integer range.
     /// @param string $payer Address authorizing the transfer (`G...` or `C...`).
-    /// @param string $recipient Address receiving the transfer.
+    /// @param string $recipient Address receiving the transfer (`G...` or `C...`).
     /// @param int $validUntilLedger Last ledger sequence the authorization is
     ///     valid for (0 to 4294967295).
     /// @throws \InvalidArgumentException for a malformed amount or ledger, or
     ///     an asset that is not a contract address.
-    /// @throws InvalidAddressException for an address that is not a valid strkey.
+    /// @throws InvalidAddressException for an address that is not a valid strkey,
+    ///     or a payer or recipient that is a muxed (`M...`), claimable-balance
+    ///     (`B...`) or liquidity-pool (`L...`) address.
     pub fn __construct(
         assetContract: &str,
         amount: &str,
@@ -55,8 +57,8 @@ impl ChargeParams {
                 inner: sorocharge_signer::ChargeParams {
                     asset_contract,
                     amount: parse_amount(amount)?,
-                    payer: parse_address(payer)?,
-                    recipient: parse_address(recipient)?,
+                    payer: parse_payment_address(payer)?,
+                    recipient: parse_payment_address(recipient)?,
                     valid_until_ledger: parse_ledger("validUntilLedger", validUntilLedger)?,
                 },
             })
@@ -102,6 +104,26 @@ pub(crate) fn parse_address(strkey: &str) -> BindResult<Address> {
             strkey: strkey.to_string(),
         })
     })
+}
+
+/// Decodes an address that can take part in a SEP-41 transfer or its
+/// authorization: an account (`G...`) or a contract (`C...`).
+///
+/// `stellar-xdr` 30's `ScAddress` also decodes muxed accounts (`M...`),
+/// claimable balances (`B...`) and liquidity pools (`L...`). None of those can
+/// authorize an invocation, and a claimable balance or liquidity pool cannot
+/// receive a transfer, so an entry built for one can never be valid. Core's
+/// `parse_address` documents that it rejects anything but `G...` and `C...`
+/// as `InvalidAddress`; this keeps that contract at the boundary, so a caller
+/// gets the same exception for "not a payment address" as for "not an
+/// address".
+pub(crate) fn parse_payment_address(strkey: &str) -> BindResult<Address> {
+    match parse_address(strkey)? {
+        address @ (ScAddress::Account(_) | ScAddress::Contract(_)) => Ok(address),
+        _ => Err(to_php(SorochargeError::InvalidAddress {
+            strkey: strkey.to_string(),
+        })),
+    }
 }
 
 /// Accepts only the canonical decimal form of a non-negative `i128`: ASCII

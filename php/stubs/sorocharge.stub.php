@@ -34,12 +34,14 @@ namespace Sorocharge {
          *     decimal string (digits only; no sign, whitespace, or leading
          *     zeros). Never an int: amounts can exceed PHP_INT_MAX.
          * @param string $payer Address authorizing the transfer (`G...`/`C...`).
-         * @param string $recipient Address receiving the transfer.
+         * @param string $recipient Address receiving the transfer (`G...`/`C...`).
          * @param int $validUntilLedger 0 to 4294967295.
          *
          * @throws \InvalidArgumentException malformed amount or ledger, or a
          *     non-contract asset.
-         * @throws InvalidAddressException an address is not a valid strkey.
+         * @throws InvalidAddressException an address is not a valid strkey,
+         *     or payer/recipient is a muxed (`M...`), claimable-balance (`B...`)
+         *     or liquidity-pool (`L...`) address.
          */
         public function __construct(
             string $assetContract,

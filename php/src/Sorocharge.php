@@ -37,7 +37,8 @@ final class Sorocharge
      *     delegates passed with a kind that doesn't use them.
      * @throws EmptyDelegateSignersException for `'delegated'` with no delegates.
      * @throws DuplicateDelegateSignerException if a delegate is listed twice.
-     * @throws InvalidAddressException for a delegate that isn't a valid strkey.
+     * @throws InvalidAddressException for a delegate that isn't a valid
+     *     account (`G...`) or contract (`C...`) strkey.
      * @throws SorochargeException for any other failure in sorocharge-core.
      */
     public static function buildChargeEntry(
@@ -146,7 +147,8 @@ final class Sorocharge
      * @throws ExpirationExceedsAllowanceException
      * @throws InvalidSignatureException if the valid signatures weigh less
      *     than `$threshold`.
-     * @throws InvalidAddressException for a key that is not a valid strkey.
+     * @throws InvalidAddressException for a key that is not a valid account
+     *     (`G...`) or contract (`C...`) strkey.
      * @throws \InvalidArgumentException for an empty or malformed weight
      *     table, a threshold below 1, or an out-of-range ledger.
      */

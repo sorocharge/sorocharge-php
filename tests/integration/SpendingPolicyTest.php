@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sorocharge\Tests;
 
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Sorocharge\ChargeParams;
 use Sorocharge\InvalidAddressException;
@@ -100,6 +101,14 @@ final class SpendingPolicyTest extends TestCase
     {
         $this->expectException(InvalidAddressException::class);
         SpendingPolicy::denyAll()->allowRecipient('not-an-address');
+    }
+
+    #[DataProviderExternal(ChargeParamsTest::class, 'nonPaymentAddresses')]
+    public function testRejectsANonPaymentRecipient(string $address): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        $this->expectExceptionMessage($address);
+        SpendingPolicy::denyAll()->allowRecipient($address);
     }
 
     public function testCannotBeConstructedDirectly(): void

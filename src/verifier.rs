@@ -7,7 +7,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 use sorocharge_signer::{Address, CredentialKind};
 
-use crate::charge_params::{parse_address, parse_ledger, ChargeParams};
+use crate::charge_params::{parse_ledger, parse_payment_address, ChargeParams};
 use crate::errors::{guard, internal_error, invalid_argument, to_php, BindResult};
 use crate::signer::SignedEntry;
 
@@ -188,7 +188,7 @@ fn parse_weights(table: &ZendHashTable) -> BindResult<Vec<(Address, u32)>> {
                 ))
             })?;
         total += u64::from(weight);
-        weights.push((parse_address(&address)?, weight));
+        weights.push((parse_payment_address(&address)?, weight));
     }
     if total > u64::from(u32::MAX) {
         return Err(invalid_argument(

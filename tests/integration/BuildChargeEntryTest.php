@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sorocharge\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\TestCase;
 use Sorocharge\AmountNonPositiveException;
 use Sorocharge\ChargeParams;
@@ -109,6 +110,14 @@ final class BuildChargeEntryTest extends TestCase
     {
         $this->expectException(InvalidAddressException::class);
         Sorocharge::buildChargeEntry(Fixtures::params(Fixtures::load('delegated_transfer')), 'delegated', ['GNOPE']);
+    }
+
+    #[DataProviderExternal(ChargeParamsTest::class, 'nonPaymentAddresses')]
+    public function testDelegatedRejectsNonPaymentDelegateAddress(string $address): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        $this->expectExceptionMessage($address);
+        Sorocharge::buildChargeEntry(Fixtures::params(Fixtures::load('delegated_transfer')), 'delegated', [$address]);
     }
 
     public function testDelegatedRejectsNonStringDelegate(): void

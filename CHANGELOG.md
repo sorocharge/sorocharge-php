@@ -74,6 +74,19 @@ binding against core's own golden vectors.
   `SorochargeException` instead of failing to compile; the CI check above
   catches it first.
 
+### Fixed
+
+- **Possibly breaking:** a muxed (`M...`), claimable-balance (`B...`) or
+  liquidity-pool (`L...`) address is now refused with
+  `InvalidAddressException` as a `ChargeParams` payer or recipient, a
+  delegate in `buildChargeEntry`, a `SpendingPolicy::allowRecipient`
+  recipient, and a `verifyDelegatedThreshold` weight key. `stellar-xdr` 30
+  decodes all three as an `ScAddress`, so they were accepted and produced
+  entries that could never be valid on chain, although core documents that
+  only `G...` and `C...` addresses are supported. `signEntry`'s
+  `$publicAddress` is unchanged: anything but `G...` still throws
+  `UnsupportedSignerAddressException`.
+
 ## [0.2.1] — 2026-11-04
 
 ### Fixed

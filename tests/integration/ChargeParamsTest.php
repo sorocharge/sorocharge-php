@@ -99,6 +99,45 @@ final class ChargeParamsTest extends TestCase
         new ChargeParams(self::ASSET, '1', 'GNOTANADDRESS', self::RECIPIENT, 1);
     }
 
+    /**
+     * Strkeys that decode as an `ScAddress` under stellar-xdr 30 but are not
+     * accounts or contracts, so cannot authorize or receive a SEP-41
+     * transfer. Built from the fixed, unfunded 0x11 seed.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function nonPaymentAddresses(): array
+    {
+        return [
+            'muxed account (M...)' => ['MAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCAAAAAAAAAAAFI3HG'],
+            'claimable balance (B...)' => ['BAABCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEPDRA'],
+            'liquidity pool (L...)' => ['LAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDYRY'],
+        ];
+    }
+
+    #[DataProvider('nonPaymentAddresses')]
+    public function testRejectsNonPaymentAddressAsPayer(string $address): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        $this->expectExceptionMessage($address);
+        new ChargeParams(self::ASSET, '1', $address, self::RECIPIENT, 1);
+    }
+
+    #[DataProvider('nonPaymentAddresses')]
+    public function testRejectsNonPaymentAddressAsRecipient(string $address): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        $this->expectExceptionMessage($address);
+        new ChargeParams(self::ASSET, '1', self::PAYER, $address, 1);
+    }
+
+    public function testAcceptsContractAddressAsPayerAndRecipient(): void
+    {
+        $params = new ChargeParams(self::ASSET, '1', self::ASSET, self::ASSET, 1);
+        self::assertSame(self::ASSET, $params->payer);
+        self::assertSame(self::ASSET, $params->recipient);
+    }
+
     public function testRejectsAccountAddressAsAsset(): void
     {
         $this->expectException(\InvalidArgumentException::class);

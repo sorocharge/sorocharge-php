@@ -13,7 +13,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use sorocharge_signer::PolicyViolation;
 
-use crate::charge_params::{parse_address, parse_amount, ChargeParams};
+use crate::charge_params::{parse_address, parse_amount, parse_payment_address, ChargeParams};
 use crate::errors::{guard, invalid_argument, BindResult, Failure};
 
 /// An immutable set of spending rules. Each `allow*` call returns a new
@@ -71,7 +71,7 @@ impl SpendingPolicy {
     /// @throws InvalidAddressException
     pub fn allow_recipient(&self, recipient: &str) -> BindResult<Self> {
         guard(|| {
-            let recipient = parse_address(recipient)?;
+            let recipient = parse_payment_address(recipient)?;
             Ok(Self {
                 inner: self.inner.clone().allow_recipient(recipient),
             })
