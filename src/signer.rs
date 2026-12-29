@@ -19,7 +19,7 @@ use crate::errors::{guard, internal_error, invalid_argument, to_php, BindResult,
 /// yet signed. Only obtainable from that call; PHP cannot construct one.
 #[php_class]
 #[php(name = "Sorocharge\\UnsignedEntry")]
-#[php(flags = ClassFlags::Final)]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NoDynamicProperties))]
 pub struct UnsignedEntry {
     pub(crate) inner: sorocharge_signer::UnsignedEntry,
 }
@@ -110,7 +110,7 @@ pub fn build_charge_entry(
 /// `Sorocharge::signEntry` or decoded from the wire with `fromXdr`.
 #[php_class]
 #[php(name = "Sorocharge\\SignedEntry")]
-#[php(flags = ClassFlags::Final)]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NoDynamicProperties))]
 pub struct SignedEntry {
     pub(crate) inner: sorocharge_signer::SignedEntry,
 }

@@ -73,6 +73,13 @@ binding against core's own golden vectors.
 - An error variant added in a later core surfaces as the base
   `SorochargeException` instead of failing to compile; the CI check above
   catches it first.
+- **Possibly breaking:** `ChargeParams`, `UnsignedEntry`, `SignedEntry`,
+  `VerifiedCharge` and `SpendingPolicy` refuse dynamic properties with an
+  `\Error` ("Cannot create dynamic property"). Before, PHP 8.1 accepted them
+  silently and 8.2+ only raised a deprecation. So `$verified->amount = '100'`
+  attached a value that was never verified and read back as if it had been,
+  and `json_encode($params)` carried anything that had been attached. Defined
+  properties are unchanged.
 
 ## [0.2.1] — 2026-11-04
 

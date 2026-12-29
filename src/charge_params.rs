@@ -18,7 +18,7 @@ use crate::errors::{guard, invalid_argument, to_php, BindResult};
 /// and exposed through read-only properties.
 #[php_class]
 #[php(name = "Sorocharge\\ChargeParams")]
-#[php(flags = ClassFlags::Final)]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NoDynamicProperties))]
 pub struct ChargeParams {
     pub(crate) inner: sorocharge_signer::ChargeParams,
 }
