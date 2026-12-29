@@ -21,7 +21,7 @@ use crate::errors::{guard, invalid_argument, BindResult, Failure};
 /// of them.
 #[php_class]
 #[php(name = "Sorocharge\\SpendingPolicy")]
-#[php(flags = ClassFlags::Final)]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NoDynamicProperties))]
 pub struct SpendingPolicy {
     inner: sorocharge_signer::SpendingPolicy,
 }

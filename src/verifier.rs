@@ -19,7 +19,7 @@ use crate::signer::SignedEntry;
 /// PHP cannot construct one.
 #[php_class]
 #[php(name = "Sorocharge\\VerifiedCharge")]
-#[php(flags = ClassFlags::Final)]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NoDynamicProperties))]
 pub struct VerifiedCharge {
     payer: String,
     nonce: i64,
