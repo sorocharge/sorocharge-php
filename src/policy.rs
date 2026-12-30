@@ -13,7 +13,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use sorocharge_signer::PolicyViolation;
 
-use crate::charge_params::{parse_address, parse_amount, ChargeParams};
+use crate::charge_params::{parse_address, parse_amount, parse_contract_address, ChargeParams};
 use crate::errors::{guard, invalid_argument, BindResult, Failure};
 
 /// An immutable set of spending rules. Each `allow*` call returns a new
@@ -47,11 +47,12 @@ impl SpendingPolicy {
     /// Returns a copy that also allows payments in `$assetContract` (`C...`) of
     /// at most `$maxPerPayment` base units each, as a decimal string.
     ///
-    /// @throws InvalidAddressException
-    /// @throws \InvalidArgumentException for a malformed or non-positive amount.
+    /// @throws InvalidAddressException for an asset that is not a valid strkey.
+    /// @throws \InvalidArgumentException for an asset that is not a contract
+    ///     address, or a malformed or non-positive amount.
     pub fn allow_asset(&self, assetContract: &str, maxPerPayment: &str) -> BindResult<Self> {
         guard(|| {
-            let asset = parse_address(assetContract)?;
+            let asset = parse_contract_address("assetContract", assetContract)?;
             let max = parse_amount(maxPerPayment)?;
             if max == 0 {
                 return Err(invalid_argument(

@@ -45,12 +45,7 @@ impl ChargeParams {
         validUntilLedger: i64,
     ) -> BindResult<Self> {
         guard(|| {
-            let asset_contract = parse_address(assetContract)?;
-            if !matches!(asset_contract, ScAddress::Contract(_)) {
-                return Err(invalid_argument(
-                    "assetContract must be a contract address (C...)",
-                ));
-            }
+            let asset_contract = parse_contract_address("assetContract", assetContract)?;
             Ok(Self {
                 inner: sorocharge_signer::ChargeParams {
                     asset_contract,
@@ -102,6 +97,22 @@ pub(crate) fn parse_address(strkey: &str) -> BindResult<Address> {
             strkey: strkey.to_string(),
         })
     })
+}
+
+/// Decodes a strkey that must name a contract (`C...`), such as a SEP-41
+/// token. A string that is not a strkey at all is core's `InvalidAddress`,
+/// as in `parse_address`; a valid strkey of any other kind (an account, a
+/// muxed account, a claimable balance or a liquidity pool) is
+/// `\InvalidArgumentException`, because no token lives there and a charge
+/// can never name it as its asset.
+pub(crate) fn parse_contract_address(name: &str, strkey: &str) -> BindResult<Address> {
+    let address = parse_address(strkey)?;
+    if !matches!(address, ScAddress::Contract(_)) {
+        return Err(invalid_argument(format!(
+            "{name} must be a contract address (C...)"
+        )));
+    }
+    Ok(address)
 }
 
 /// Accepts only the canonical decimal form of a non-negative `i128`: ASCII
