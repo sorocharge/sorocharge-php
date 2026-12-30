@@ -96,6 +96,56 @@ final class SpendingPolicyTest extends TestCase
         }
     }
 
+    public function testAcceptsAContractAsset(): void
+    {
+        $policy = SpendingPolicy::denyAll()->allowAsset(self::OTHER_ASSET, '5');
+        $policy->check(self::charge('5', self::OTHER_ASSET));
+        $this->addToAssertionCount(1);
+    }
+
+    public function testRefusesAnAccountAsTheAsset(): void
+    {
+        // The issuer's G... account pasted in place of the token's C...
+        // contract: ChargeParams refuses it, and so must the policy, at the
+        // point the mistake is made rather than at payment time.
+        foreach ([self::PAYER, self::PAYEE] as $account) {
+            try {
+                SpendingPolicy::denyAll()->allowAsset($account, '10');
+                self::fail("account $account was accepted as an asset");
+            } catch (\InvalidArgumentException $e) {
+                self::assertSame(\InvalidArgumentException::class, $e::class);
+                self::assertSame('assetContract must be a contract address (C...)', $e->getMessage());
+            }
+        }
+    }
+
+    public function testRefusesTheSameAssetsAsChargeParams(): void
+    {
+        // The two entry points that take an asset agree on what one is.
+        foreach ([self::ASSET, self::PAYER, 'not-an-address'] as $asset) {
+            $fromParams = self::outcome(static fn () => self::charge('1', $asset));
+            $fromPolicy = self::outcome(static fn () => SpendingPolicy::denyAll()->allowAsset($asset, '1'));
+            self::assertSame($fromParams, $fromPolicy, "outcomes differ for asset $asset");
+        }
+    }
+
+    /** @return string the class of what $call throws, or 'ok' */
+    private static function outcome(callable $call): string
+    {
+        try {
+            $call();
+            return 'ok';
+        } catch (\Throwable $e) {
+            return $e::class . ': ' . $e->getMessage();
+        }
+    }
+
+    public function testRejectsAMalformedAsset(): void
+    {
+        $this->expectException(InvalidAddressException::class);
+        SpendingPolicy::denyAll()->allowAsset('not-an-address', '10');
+    }
+
     public function testRejectsAnInvalidAddress(): void
     {
         $this->expectException(InvalidAddressException::class);

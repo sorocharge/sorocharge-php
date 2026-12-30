@@ -137,8 +137,9 @@ namespace Sorocharge {
          * A copy that also allows `$assetContract`, up to `$maxPerPayment`
          * base units (a positive decimal string) per payment.
          *
-         * @throws InvalidAddressException
-         * @throws \InvalidArgumentException
+         * @throws InvalidAddressException if `$assetContract` is not a valid strkey.
+         * @throws \InvalidArgumentException if `$assetContract` is not a contract
+         *     address (`C...`), or `$maxPerPayment` is malformed or not positive.
          */
         public function allowAsset(string $assetContract, string $maxPerPayment): SpendingPolicy {}
 

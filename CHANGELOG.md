@@ -73,6 +73,12 @@ binding against core's own golden vectors.
 - An error variant added in a later core surfaces as the base
   `SorochargeException` instead of failing to compile; the CI check above
   catches it first.
+- `SpendingPolicy::allowAsset` refuses an asset that is not a contract
+  address (`C...`) with `\InvalidArgumentException`, the same check and
+  message as `ChargeParams`. It used to accept an account (`G...`), which
+  produced an allow-rule no charge could match: every payment in that asset
+  was refused at `check` time instead of the mistake surfacing when the
+  policy was built. Fixes #67.
 
 ## [0.2.1] — 2026-11-04
 
