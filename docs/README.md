@@ -28,6 +28,9 @@ before you take real money.
   questions about *what* is checked belong there; this repo only binds it.
 - [`examples/`](../examples/) — runnable scripts. `verify-transfer-effects.php`
   needs no network or keys.
+- [THREAT_MODEL.md](../THREAT_MODEL.md) — maintainer- and reviewer-facing:
+  the threats specific to this binding layer (panics crossing FFI, the PHP
+  signing closure, amount parsing, supply chain) and how each is defended.
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — what belongs in this repo, and what
   does not.
 - [SECURITY.md](../SECURITY.md) — private reporting, scope, and the list of

@@ -56,6 +56,11 @@ binding against core's own golden vectors.
   refuses an inflated or misdirected one before signing. Runs with no
   network or keys, and the suite runs it.
 - 64 tests (115 to 179).
+- `THREAT_MODEL.md`: the threats specific to the binding layer — panics
+  crossing FFI, calling the PHP signing closure, exception-class lookup,
+  amount and ledger parsing, hostile XDR, test hooks in a shipped binary, and
+  supply chain — with the defence and the test for each, and the known gaps.
+  Links to core's threat model for the signing-engine threats. Closes #22.
 
 ### Changed
 
