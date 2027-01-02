@@ -304,6 +304,8 @@ your environment or a gitignored `.env`.
   verify, simulate, check the effects, submit, settle
 - [docs/threat-model.md](docs/threat-model.md) — what each check proves, and
   what it does not
+- [THREAT_MODEL.md](THREAT_MODEL.md) — threats to the binding layer itself:
+  panics across FFI, the signing closure, amount parsing, supply chain
 - [CONTRIBUTING.md](CONTRIBUTING.md) — what belongs in this repo, the CI gates,
   and how to move the core pin
 - [SECURITY.md](SECURITY.md) — private reporting, scope, and what is
